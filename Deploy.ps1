@@ -1,4 +1,4 @@
-param([version]$Version)
+param([version]$Version,[string]$Notes)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 if (!$Version) {
@@ -6,4 +6,4 @@ if (!$Version) {
     $Version=[version]::new($current.Major,$current.Minor,($current.Build+1))
 }
 Write-Host "Building Tashkilotlar Plus $Version"
-& .\Build.ps1 -Version $Version -Publish
+& .\Build.ps1 -Version $Version -Notes $Notes -Publish

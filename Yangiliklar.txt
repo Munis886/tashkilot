@@ -1,0 +1,1 @@
+﻿1.4.0|Qo‘ng‘iroqcha orqali yangi bildirishnomalarni ko‘ring. / Ma’lumotlarni yangilagach, tashkilotni kim tahrirlagani va qaysi qiymatlar o‘zgargani ko‘rinadi. / Qizil belgi o‘qilmagan xabarlar sonini ko‘rsatadi. / Sarlavha ostidagi ortiqcha yozuv olib tashlandi.

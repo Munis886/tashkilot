@@ -110,7 +110,7 @@ partial class App:Form,IMessageFilter {
  Timer viewed=new Timer{Interval=600};
  static string pathHistory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tashkilotlar","Tarix.xml");
  Font titleFont=new Font("Segoe UI",17,FontStyle.Bold), keyFont=new Font("Segoe UI",11,FontStyle.Bold),valueFont=new Font("Segoe UI",16,FontStyle.Bold);
- Label count=new Label(),source=new Label();
+ Label count=new Label();
  Color navy=Color.FromArgb(20,47,73), teal=Color.FromArgb(0,116,108);
  Label Caption(string value,int x,int y,int w,int h){
   var l=new Label{Text=value,Left=x,Top=y,Width=w,Height=h,TextAlign=ContentAlignment.MiddleLeft,ForeColor=navy};
@@ -219,9 +219,9 @@ partial class App:Form,IMessageFilter {
   Text="Tashkilotlar Plus  •  "+Release.Number+(userName==null?"":"  •  "+userName);Font=new Font("Segoe UI",10);
   BackColor=Color.FromArgb(242,246,249);StartPosition=FormStartPosition.CenterScreen;
   MinimumSize=new Size(960,540);ClientSize=new Size(1160,690);
-  var heading=Caption("Tashkilotlar",22,10,265,42);
+  var heading=Caption("Tashkilotlar",22,20,175,45);
   heading.Font=new Font("Segoe UI",19,FontStyle.Bold);
-  source=Caption("",24,54,560,24);
+  SetupBell();
   ActionButton("Excel faylini ochish",600,26,170,OpenFile);
   ActionButton("Asosiy ro‘yxat",782,26,147,delegate{LoadData(null);});
   ActionButton("Sozlamalar",285,26,140,Settings);
@@ -250,7 +250,6 @@ partial class App:Form,IMessageFilter {
     history.Clear();RenderCards();SaveHistory();
    }
   });
-  source.Width=260;
   updateButton=ActionButton("Yangilash",0,0,130,UpdateApp);
   updateButton.Visible=false;
   updateButton.Font=new Font("Segoe UI",9,FontStyle.Bold);
@@ -333,6 +332,7 @@ partial class App:Form,IMessageFilter {
   if(File.Exists(file)){
    var edits=XElement.Load(file);
    if(edits.Element("sync")!=null)links=new XElement(edits.Element("sync"));
+   ReadPrivateHistory(links);
    foreach(var type in edits.Elements("type"))savedTypes[(string)type.Attribute("key")]=type.Value;
    foreach(var row in edits.Elements("row")){
     int i=(int)row.Attribute("i");
@@ -357,7 +357,8 @@ partial class App:Form,IMessageFilter {
   changed=indices;data=loaded;editsPath=file;types=savedTypes;
   shared=path==null;syncState=links;baseCount=originalCount;syncButton.Enabled=shared;
   remoteChanges=false;RefreshSync();if(Visible&&!testing)CheckData();
-  source.Text=path==null?"Tashkilotlar va MFY   •   Dasturga kiritilgan ro‘yxat":Path.GetFileName(path);
+  Text="Tashkilotlar Plus  •  "+Release.Number+(userName==null?"":"  •  "+userName)+(shared?"":"  •  "+Path.GetFileName(path));
+  if(shared)RefreshNotices();
   RefreshTypes();ClearFields();
  }
  static string[] Upgrade(string[] a){return a.Length==4?a.Concat(new[]{""}).ToArray():a;}
@@ -502,10 +503,10 @@ partial class App:Form,IMessageFilter {
   if(old[1]==""){
    if(data.Any(a=>a!=null&&(values[0]!=""?a[0]==values[0]:Norm(a[1])==Norm(values[1]))))throw new Exception("Tashkilot ro‘yxatda mavjud.");
    indices.Add(updated.Count);
-   QueueRow(links,updated.Count,values);
+   QueueRow(links,updated.Count,values,kind);
    updated.Add(values);
   }else for(int i=0;i<data.Count;i++)if(data[i]!=null&&data[i].SequenceEqual(old)){
-   updated[i]=values;indices.Add(i);QueueRow(links,i,values);
+   updated[i]=values;indices.Add(i);QueueRow(links,i,values,kind);
   }
   Persist(updated,indices,nextTypes,links);
   AfterSave(old,values);
@@ -517,12 +518,13 @@ partial class App:Form,IMessageFilter {
   var root=new XElement("edits",indices.Select(i=>new XElement("row",new XAttribute("i",i),
    updated[i]==null?(object)new XAttribute("deleted",true):updated[i].Select(v=>new XElement("v",v)))));
   foreach(var pair in nextTypes)root.Add(new XElement("type",new XAttribute("key",pair.Key),pair.Value));
-  root.Add(new XElement(links));
+  root.Add(PrivateHistory(links));
   try{
    root.Save(temp);
    if(File.Exists(editsPath))File.Replace(temp,editsPath,null);else File.Move(temp,editsPath);
   }finally{if(File.Exists(temp))File.Delete(temp);}
   changed=indices;data=updated;types=nextTypes;syncState=links;
+  if(shared)RefreshNotices();
   RefreshSync();
   RefreshTypes();
  }
@@ -991,28 +993,49 @@ partial class App:Form,IMessageFilter {
      ok &= reload.SearchEditor("310610708").Count()==1;
     }
     using(var sender=new App()){
+     userName="Munis";
      var sample=new[]{"999999987","Sinov tashkiloti","Sinovchi","123","Sinov"};
      sender.SaveRecord(new[]{"","","","",""},sample,"MTT");
      ok &= sender.Pending();
      var link=sender.syncState.Elements().Last();
      string id=(string)link.Attribute("id"),rev=(string)link.Attribute("pending");
-     string wire=id+"|"+rev+"|"+Pack(id,rev,sample,"MTT");
+     string wire=id+"|"+rev+"|"+Pack(id,rev,sample,"MTT",link);
+     ok &= !wire.Contains("Munis");
      using(var persisted=new App()){
       ok &= persisted.Pending()&&persisted.SearchEditor("999999987").Count()==1;
      }
      string orig=pathHistory;
      pathHistory=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".xml");
      using(var client=new App()){
+      int before=client.UnreadCount;
+      ok &= before==1&&client.inbox[0].Value.Length>0;
       ok &= client.HasUpdates(id+"|"+rev);
       ok &= client.Merge(wire,p=>DialogResult.Cancel)==1&&client.Merge(wire,p=>DialogResult.Cancel)==0;
+      ok &= client.UnreadCount==before+1&&client.inbox.Any(n=>(string)n.Attribute("who")=="Munis"&&n.Value.Contains("Sinovchi"));
+      client.MarkRead();ok &= client.UnreadCount==0;
+      ok &= !File.ReadAllText(client.editsPath).Contains("Munis");
+      using(var reopened=new App())ok &= reopened.UnreadCount==0&&reopened.inbox.Count==before+1;
+      var changedSample=(string[])sample.Clone();changedSample[3]="789";
+      string r1=NewId(),r2=NewId();
+      link.Add(DescribeChange(r1,"Ali",sample,changedSample,"MTT","MTT"));
+      link.Add(DescribeChange(r2,"Vali",changedSample,sample,"MTT","MTT"));
+      string batch=id+"|"+r2+"|"+Pack(id,r2,sample,"MTT",link);
+      ok &= client.Merge(batch,p=>DialogResult.Cancel)==1&&client.UnreadCount==2;
+      ok &= client.inbox.Any(n=>(string)n.Attribute("who")=="Ali"&&n.Value.Contains("123 → 789"));
+      ok &= client.inbox.Any(n=>(string)n.Attribute("who")=="Vali"&&n.Value.Contains("789 → 123"));
+      ok &= client.Merge(batch,p=>DialogResult.Cancel)==0&&client.UnreadCount==2;
+      using(var image=new Bitmap(66,55))client.bell.DrawToBitmap(image,new Rectangle(0,0,66,55));
+      rev=r2;
       ok &= !client.HasUpdates(id+"|"+rev)&&!client.syncAvailable;
       var row=client.SearchEditor("999999987").Single();
       ok &= client.OrgType(row)=="MTT"&&row.SequenceEqual(sample);
       client.SaveRecord(row,new[]{row[0],"Local","A","",""},"MTT");
       ok &= client.syncAvailable;
       string rev2=NewId(),other=id+"|"+rev2+"|"+Pack(id,rev2,sample,"Maktab");
-      ok &= client.Merge(other,p=>DialogResult.Cancel)==0&&client.Pending();
+      ok &= client.Merge(other,p=>DialogResult.Cancel)==0&&client.Pending()&&client.UnreadCount==2;
       ok &= client.Merge(other,p=>DialogResult.Yes)==1&&!client.Pending();
+      ok &= client.UnreadCount==3&&client.inbox.Any(n=>(string)n.Attribute("who")=="Muallif noma’lum");
+      File.Delete(client.seenFile);
       File.Delete(client.editsPath);
      }
      if(File.Exists(pathHistory))File.Delete(pathHistory);

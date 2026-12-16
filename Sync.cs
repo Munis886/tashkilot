@@ -59,8 +59,16 @@ partial class App {
  static byte[] SyncTag(string id,string version,byte[] bytes){
   return Mac(Secret("sync-mac"),Encoding.UTF8.GetBytes(id+"|"+version+"|").Concat(bytes).ToArray());
  }
- static string Pack(string id,string version,string[] values,string kind){
+ static string Pack(string id,string version,string[] values,string kind,XElement link=null){
   var payload=new XElement("org",new XAttribute("type",kind),values.Select(v=>new XElement("v",v)));
+  if(link!=null){
+   int remaining=100000-Encoding.UTF8.GetByteCount(payload.ToString(SaveOptions.DisableFormatting));
+   foreach(var change in link.Elements("change").Reverse().Take(20)){
+    remaining-=Encoding.UTF8.GetByteCount(change.ToString(SaveOptions.DisableFormatting));
+    if(remaining<0)break;
+    payload.AddFirst(new XElement(change));
+   }
+  }
   var raw=Encoding.UTF8.GetBytes(payload.ToString(SaveOptions.DisableFormatting));
   using(var aes=Aes.Create()){
    aes.Key=Secret("sync-aes");
@@ -88,7 +96,7 @@ partial class App {
   c.Headers["Authorization"]="Bearer "+Convert.ToBase64String(Secret("sync-auth"));
   return c;
  }
- void QueueRow(XElement links,int i,string[] values){
+ void QueueRow(XElement links,int i,string[] values,string kind){
   if(!shared)return;
   var link=links.Elements().FirstOrDefault(x=>(int)x.Attribute("i")==i);
   if(link==null){
@@ -97,6 +105,12 @@ partial class App {
    links.Add(link);
   }
   link.SetAttributeValue("pending",values==null?null:NewId());
+  if(values!=null){
+   var old=i<data.Count?data[i]:null;
+   link.Add(DescribeChange((string)link.Attribute("pending"),userName??"Sinov",old,values,
+    old==null?"":OrgType(old),kind??OrgType(values)));
+   link.Elements("change").Reverse().Skip(20).ToList().Remove();
+  }
  }
  bool Pending(){return syncState.Elements().Any(x=>x.Attribute("pending")!=null);}
  async Task<bool> Push(){
@@ -104,7 +118,7 @@ partial class App {
   foreach(var row in syncState.Elements().Where(x=>x.Attribute("pending")!=null).ToList()){
    int i=(int)row.Attribute("i");
    string id=(string)row.Attribute("id"),version=(string)row.Attribute("pending");
-   string content=id+"|"+(string)row.Attribute("rev")+"|"+version+"|"+Pack(id,version,data[i],OrgType(data[i]));
+   string content=id+"|"+(string)row.Attribute("rev")+"|"+version+"|"+Pack(id,version,data[i],OrgType(data[i]),row);
    using(var c=SyncClient()){
     string answer=await c.UploadStringTaskAsync(endpoint,"POST",content);
     if(answer!="ok"){success=false;continue;}
@@ -136,16 +150,23 @@ partial class App {
     index=id.StartsWith("b")?int.Parse(id.Substring(1)):rows.Count;
     if(id.StartsWith("b")&&(index<0||index>=baseCount))throw new InvalidDataException();
     link=new XElement("link",new XAttribute("i",index),new XAttribute("id",id));
-    links.Add(link);
    }
    if(index<rows.Count&&rows[index]==null)continue;
    if(index<rows.Count&&(link.Attribute("pending")!=null||link.Attribute("rev")==null&&indices.Contains(index))){
     var result=resolve("Shu kompyuterda\n"+String.Join("  ",rows[index])+"\n\nUmumiy ro‘yxatda\n"+String.Join("  ",values)+"\n\nUmumiy nusxa qabul qilinsinmi?\nHa — qabul qilish. Yo‘q — mahalliy nusxani yuborish. Bekor qilish — hozircha o‘tkazib yuborish.");
     if(result==DialogResult.Cancel)continue;
     if(result==DialogResult.No){
-     link.SetAttributeValue("rev",rev);link.SetAttributeValue("pending",NewId());continue;
+     if(link.Parent==null)links.Add(link);
+     string pending=NewId();
+     link.Elements("change").Remove();
+     link.Add(payload.Elements("change").Select(e=>new XElement(e)));
+     link.Add(DescribeChange(pending,userName??"Sinov",values,rows[index],kind,OrgType(rows[index])));
+     link.SetAttributeValue("rev",rev);link.SetAttributeValue("pending",pending);continue;
     }
    }
+   if(link.Parent==null)links.Add(link);
+   var previous=index<rows.Count?rows[index]:null;
+   ImportChanges(link,payload,rev,previous,values,previous==null?"":OrgType(previous),kind);
    if(index==rows.Count)rows.Add(values);
    else{replaced.Add(rows[index]);rows[index]=values;}
    link.SetAttributeValue("rev",rev);link.SetAttributeValue("pending",null);

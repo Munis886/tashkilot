@@ -53,3 +53,11 @@ Nashr sinovlardan keyin tasdiqlangan fayllarni GitHub main tarmog‘iga yuboradi
 1.3.0 versiyasida birinchi ochishda internet orqali foydalanuvchi nomini kiriting. Server tasdiqlagach, dastur shu Windows profilida keyingi safar internetsiz ham ochiladi. Nom 2 dan 50 tagacha belgidan iborat bo‘lsin. Bu parolsiz ro‘yxatdan o‘tish bo‘lib, bir xil nomli turli foydalanuvchilar bo‘lishi mumkin.
 
 Administrator https://f95023c31890.netlify.app/#admin manzilida alohida kalit bilan ro‘yxatni ochadi. “Yangilash” yangi ro‘yxatni oladi. “Chiqish” yoki bo‘limni yopish ro‘yxatni yashiradi. Besh daqiqadan so‘ng kalitni qayta kiritish kerak. Administrator kalitini faqat shaxsiy himoyalangan joyda saqlang va GitHub’ga yubormang.
+
+## Bildirishnomalar
+
+1.4.0 dan boshlab sarlavha yonidagi qo‘ng‘iroqcha o‘qilmagan xabarlar sonini ko‘rsatadi. “Ma’lumotlarni yangilash” orqali qabul qilingan yozuvlar uchun tahrir vaqti, foydalanuvchi kiritgan nom, tashkilot va o‘zgargan qiymatlar ko‘rinadi. Foydalanuvchi nomi parolsiz ro‘yxatdan o‘tishda kiritilgan ism bo‘lib, tasdiqlangan shaxsni bildirmaydi. Oldingi dasturda tahrirlangan yozuvlarda muallif ko‘rsatilmasligi mumkin. Almashuvda har bir tashkilotning oxirgi 20 tagacha tahriri paket hajmiga qarab uzatiladi. Qabul qilingan xabarlar Windows profilida saqlanadi. Bildirishnomalar ochilganda ro‘yxat o‘qilgan deb belgilanadi.
+
+Nashr paytida foydalanuvchilarga ko‘rinadigan izohni -Notes parametri orqali kiriting. Parametr berilmasa va shu versiya uchun Yangiliklar.txt da matn bo‘lmasa, terminal uni so‘raydi. Izohga maxfiy ma’lumot kiritmang.
+
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Deploy.ps1 -Notes "Qidiruv tezlashtirildi. / Hisobot oynasi yangilandi."
