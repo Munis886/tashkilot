@@ -13,7 +13,7 @@ if ((Invoke-ReleaseGit remote get-url --push origin) -ne $expected -or
 if (Invoke-ReleaseGit diff --cached --name-only) {throw 'Review staged changes first'}
 Invoke-ReleaseGit fetch origin main
 if ((Invoke-ReleaseGit rev-parse HEAD) -ne (Invoke-ReleaseGit rev-parse origin/main)) {throw 'Review local and remote commits before publishing'}
-$files=@('.gitattributes','.github/workflows/sync.yml','.gitignore','.vscode/tasks.json','netlify.toml','App.cs','Sync.cs','Notices.cs','Yangiliklar.txt','Build.ps1','Publish.ps1','Deploy.ps1','Qollanma.md','public/index.html','public/app.js','public/_headers','public/release.txt','public/package.bin','sync-site/bundle/records.mjs','sync-site/functions/records.mjs','sync-site/github.mjs','sync-site/github.test.mjs')
+$files=@('.gitattributes','.github/workflows/sync.yml','.gitignore','.vscode/tasks.json','netlify.toml','App.cs','Sync.cs','Roles.cs','Notices.cs','Yangiliklar.txt','Build.ps1','Publish.ps1','Deploy.ps1','Qollanma.md','public/index.html','public/app.js','public/_headers','public/release.txt','public/package.bin','sync-site/bundle/records.mjs','sync-site/functions/records.mjs','sync-site/github.mjs','sync-site/github.test.mjs')
 $unexpected=Invoke-ReleaseGit ls-files | Where-Object {$_ -cnotin $files}
 if ($unexpected) {throw "Unexpected tracked files: $unexpected"}
 if (Invoke-ReleaseGit diff --name-only HEAD -- sync-site/functions/records.mjs sync-site/github.mjs) {
@@ -60,4 +60,3 @@ for ($i=0;$i -lt 48;$i++) {
     } catch [Net.WebException] {continue}
 }
 throw "GitHub push succeeded. Netlify verification timed out for $sha"
-

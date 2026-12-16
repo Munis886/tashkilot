@@ -38,7 +38,7 @@ let session='',pending,expiry;
 function logout(){
  clearTimeout(expiry);
  pending?.abort(); session=''; access.reset();
- directory.hidden=true;access.hidden=false;
+ $('#requests').replaceChildren();directory.hidden=true;access.hidden=false;
  $('#admin tbody').replaceChildren();message.textContent='';
 }
 async function loadUsers(){
@@ -51,13 +51,62 @@ async function loadUsers(){
   });
   if(!res.ok)throw Error(String(res.status));
   const users=await res.json();
+  const review=await fetch('/.netlify/functions/records?requests=1',{cache:'no-store',signal:req.signal,headers:{Authorization:'Bearer '+session}});
+  if(!review.ok)throw Error(String(review.status));
+  const requests=await review.json();
   if(req.signal.aborted)return;
   const fmt=new Intl.DateTimeFormat('uz-UZ',{timeZone:'Asia/Tashkent',dateStyle:'medium',timeStyle:'short'});
   const body=$('#admin tbody');body.replaceChildren();
+  const send=async(route,method,body)=>{
+   directory.inert=true;
+   try{
+    const response=await fetch('/.netlify/functions/records?'+route+'=1',{
+     method,headers:{Authorization:'Bearer '+session,'Content-Type':'application/json'},body:JSON.stringify(body),signal:req.signal
+    });
+    if(!response.ok)throw Error(String(response.status));
+    if(!req.signal.aborted)await loadUsers();
+   }catch(err){
+    if(!req.signal.aborted){
+     await loadUsers();
+     if(session)message.textContent=err.message==='409'?'So‘rov allaqachon ko‘rib chiqilgan yoki yozuv o‘zgargan.':'O‘zgarish tasdiqlanmadi. Ro‘yxatni tekshiring.';
+    }
+   }finally{directory.inert=false;}
+  };
+  const cards=$('#requests');cards.replaceChildren();
+  $('#pendingTitle').textContent='Tasdiqlash so‘rovlari · '+requests.length;
+  for(const p of requests){
+   const card=document.createElement('div');card.className='review';
+   const title=document.createElement('strong');
+   title.textContent=(p.old.length?'Tahrir':'Yangi tashkilot')+' · '+p.values[1];
+   const info=document.createElement('p');info.textContent=p.who+' · '+fmt.format(new Date(p.date))+'\n'+p.detail;
+   const full=document.createElement('details'), summary=document.createElement('summary'), values=document.createElement('p');
+   summary.textContent='Yangi ma’lumotlarni to‘liq ko‘rish';
+   values.textContent=['STIR  '+(p.values[0]||'—'),p.values[1],p.kind,...p.values.slice(2)].join('\n');
+   full.append(summary,values);card.append(title,info,full);
+   for(const decision of ['approve','reject']){
+    const b=document.createElement('button');b.type='button';b.className=decision;
+    b.textContent=decision==='approve'?'Tasdiqlash':'Rad etish';
+    b.onclick=()=>{if(confirm(p.values[1]+' — '+b.textContent+'?'))send('requests','POST',{rev:p.rev,decision});};
+    card.append(b);
+   }
+   cards.append(card);
+  }
   for(const user of users){
    const row=body.insertRow();
    row.insertCell().textContent=user.name;
    row.insertCell().textContent=fmt.format(new Date(user.date));
+   const role=document.createElement('select'),toggle=document.createElement('input');
+   for(const [id,title] of [['normal','Oddiy foydalanuvchi'],['permanent','Doimiy ruxsat'],['view','Faqat ko‘rish va nusxalash']])role.add(new Option(title,id));
+   role.value=user.role;role.disabled=user.admin;role.setAttribute('aria-label',user.name+' roli');
+   toggle.type='checkbox';toggle.checked=user.admin;toggle.setAttribute('role','switch');
+   toggle.setAttribute('aria-label',user.name+' adminlik huquqi');
+   const update=()=>send('users','PATCH',{id:user.id,role:role.value,admin:toggle.checked});
+   role.onchange=update;
+   toggle.onchange=()=>{
+    if(confirm(user.name+' uchun adminlik '+(toggle.checked?'yoqilsinmi?':'o‘chirilsinmi?')))update();
+    else toggle.checked=user.admin;
+   };
+   row.insertCell().append(role);row.insertCell().append(toggle);
   }
   directory.hidden=false;access.hidden=true;
   message.textContent=users.length?'Ro‘yxatdan o‘tganlar soni — '+users.length:'Hozircha hech kim ro‘yxatdan o‘tmagan.';

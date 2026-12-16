@@ -94,6 +94,7 @@ partial class App {
   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   var c=new WebClient{Encoding=Encoding.UTF8};
   c.Headers["Authorization"]="Bearer "+Convert.ToBase64String(Secret("sync-auth"));
+  if(!String.IsNullOrEmpty(credential))c.Headers["X-Profile"]=credential;
   return c;
  }
  void QueueRow(XElement links,int i,string[] values,string kind){
@@ -118,11 +119,11 @@ partial class App {
   foreach(var row in syncState.Elements().Where(x=>x.Attribute("pending")!=null).ToList()){
    int i=(int)row.Attribute("i");
    string id=(string)row.Attribute("id"),version=(string)row.Attribute("pending");
-   string content=id+"|"+(string)row.Attribute("rev")+"|"+version+"|"+Pack(id,version,data[i],OrgType(data[i]),row);
-   using(var c=SyncClient()){
-    string answer=await c.UploadStringTaskAsync(endpoint,"POST",content);
-    if(answer!="ok"){success=false;continue;}
-   }
+   if(data[i]==null)continue;
+   string answer=await SendJson("?submit=1",new{id,@base=(string)row.Attribute("rev"),rev=version,values=data[i],
+     kind=OrgType(data[i]),old=new string[0],oldKind="",remove=false});
+   if(answer=="pending"){row.SetAttributeValue("pending",null);continue;}
+   if(answer!="ok"){success=false;continue;}
    row.SetAttributeValue("rev",version);row.SetAttributeValue("pending",null);
   }
   Persist(data,changed,types,syncState);
@@ -140,7 +141,8 @@ partial class App {
    string id=parts[0],rev=parts[1];
    var link=links.Elements().FirstOrDefault(x=>(string)x.Attribute("id")==id);
    if(link!=null&&(string)link.Attribute("rev")==rev)continue;
-   var payload=OpenBox(parts);
+   var payload=parts[2].StartsWith("~")?FromPacket(parts[2]):OpenBox(parts);
+   bool removed=(bool?)payload.Attribute("removed")==true;
    string[] values=payload.Elements("v").Select(v=>v.Value).ToArray();
    string kind=(string)payload.Attribute("type");
    if(values.Length<5||(values.Length-2)%3!=0||Norm(values[1])==""||kind==null)throw new InvalidDataException();
@@ -152,7 +154,7 @@ partial class App {
     link=new XElement("link",new XAttribute("i",index),new XAttribute("id",id));
    }
    if(index<rows.Count&&rows[index]==null)continue;
-   if(index<rows.Count&&(link.Attribute("pending")!=null||link.Attribute("rev")==null&&indices.Contains(index))){
+   if(!removed&&index<rows.Count&&(link.Attribute("pending")!=null||link.Attribute("rev")==null&&indices.Contains(index))){
     var result=resolve("Shu kompyuterda\n"+String.Join("  ",rows[index])+"\n\nUmumiy ro‘yxatda\n"+String.Join("  ",values)+"\n\nUmumiy nusxa qabul qilinsinmi?\nHa — qabul qilish. Yo‘q — mahalliy nusxani yuborish. Bekor qilish — hozircha o‘tkazib yuborish.");
     if(result==DialogResult.Cancel)continue;
     if(result==DialogResult.No){
@@ -166,11 +168,15 @@ partial class App {
    }
    if(link.Parent==null)links.Add(link);
    var previous=index<rows.Count?rows[index]:null;
+   if(previous!=null)for(int j=0;j<rows.Count;j++){
+    if(j==index||rows[j]==null||!rows[j].SequenceEqual(previous)||links.Elements().Any(x=>(int)x.Attribute("i")==j))continue;
+    replaced.Add(rows[j]);rows[j]=removed?null:values;indices.Add(j);
+   }
    ImportChanges(link,payload,rev,previous,values,previous==null?"":OrgType(previous),kind);
-   if(index==rows.Count)rows.Add(values);
-   else{replaced.Add(rows[index]);rows[index]=values;}
+   if(index==rows.Count)rows.Add(removed?null:values);
+   else{replaced.Add(rows[index]);rows[index]=removed?null:values;}
    link.SetAttributeValue("rev",rev);link.SetAttributeValue("pending",null);
-   next[TypeKey(values)]=kind;indices.Add(index);count++;
+   if(!removed)next[TypeKey(values)]=kind;indices.Add(index);count++;
   }
   Persist(rows,indices,next,links);
   if(history.RemoveAll(a=>replaced.Any(b=>a.SequenceEqual(b)))>0)SaveHistory();

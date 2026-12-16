@@ -6,13 +6,15 @@ Foydalanuvchiga sayt havolasini va Yuklab-olish-kaliti.txt ichidagi kalitni aloh
 
 ## Umumiy ro‘yxat
 
-1.1.0 versiyasidan boshlab asosiy ro‘yxatdagi yangi va tahrirlangan yozuvlar “Saqlash” bosilganda shifrlanib Netlify Blobs xizmatiga yuboriladi. Siz bergan dastur nusxasi umumiy ro‘yxatni o‘qish va o‘zgartirish huquqini beradi. Kalitni va dasturni faqat ishonchli kishilarga bering.
+1.5.0 versiyasida tahrirlash uchun internet kerak. Barcha nusxalarni yangilang. Sayt administratori #admin sahifasida “Kirish” orqali foydalanuvchining rolini tanlaydi va adminlikni yoqadi yoki o‘chiradi. Huquqlar Windows profiliga bog‘langan.
+
+Oddiy foydalanuvchi “Saqlash” orqali so‘rov yuboradi. Tasdiqqacha ro‘yxat o‘zgarmaydi. Doimiy ruxsat bilan tashkilot qo‘shish va tahrirlash darhol amalga oshadi. Faqat ko‘rish va nusxalash rolida tahrir yopiq. Adminlik yoqilganda dasturda so‘rovlarni tasdiqlash yoki rad etish, bevosita qo‘shish, tahrirlash va o‘chirish mumkin. Adminlik o‘chirilganda tanlangan rol amal qiladi.
 
 Tahrirlash oynasida “Yangi tashkilot” orqali yozuv qo‘shiladi. Dastur asosiy ro‘yxatdagi o‘zgarishlarni ochilganda va har daqiqada tekshiradi. Sariq “Ma’lumotlarni yangilash” tugmasi faqat olinmagan yoki yuborilmagan tahrirlar bo‘lganda ko‘rinadi. Internet qaytgach shu tugmani bosing. Almashuv tugagach tugma yashirinadi. 1.1.0 dan oldingi tahrirlar avtomatik yuborilmaydi.
 
 Bir yozuv ikki joyda tahrirlansa, dastur ikkala nusxani ko‘rsatadi. “Ha” umumiy nusxani qabul qiladi. “Yo‘q” mahalliy nusxani yuboradi. “Bekor qilish” tanlovni keyinga qoldiradi.
 
-O‘chirish faqat shu kompyuterga tegishli. Alohida ochilgan Excel fayllari, tarix va rang rejimi almashilmaydi. Sinxronlashga qaytish uchun “Asosiy ro‘yxat”ni bosing.
+Admin o‘chirgan tashkilot yangilanish orqali boshqa nusxalardan ham olib tashlanadi. Alohida ochilgan Excel fayllari, tarix va rang rejimi almashilmaydi. Sinxronlashga qaytish uchun “Asosiy ro‘yxat”ni bosing.
 
 ## Yangi versiyani chiqarish
 

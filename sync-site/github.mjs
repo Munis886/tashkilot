@@ -1,4 +1,4 @@
-﻿import {createCipheriv,createDecipheriv,randomBytes} from "node:crypto";
+﻿import {createCipheriv,createDecipheriv,randomBytes,createHash} from "node:crypto";
 const reply=(msg,status=200)=>new Response(msg,{status,headers:{"cache-control":"no-store"}});
 async function secret(db){
  let key=await db.get("seal");
@@ -47,18 +47,39 @@ export async function relay(db,req,request=fetch){
    if(bundle[id]===row){live[id]=bundle[id];delete queue[id];n++;}
   }
   if(!n)return reply("idle");
-  if((await db.set("directory",JSON.stringify({live,queue}),{onlyIfMatch:stored.etag})).modified)return reply("published");
+  if((await db.set("directory",JSON.stringify(stored.data),{onlyIfMatch:stored.etag})).modified)return reply("published");
  }
  return reply("Busy",503);
 }
 // Use a separate store so usernames never enter the GitHub queue.
+const json=value=>Response.json(value,{headers:{"Cache-Control":"no-store"}});
+const profileKey=id=>createHash("sha256").update("profile:"+id).digest("hex");
+const roles=["normal","permanent","view"];
+function publicProfile(key,id,cipher){
+ const person=open(key,cipher);
+ return {id:profileKey(id),name:person.name,date:person.date,role:person.role||"normal",admin:person.admin===true};
+}
 export async function profiles(db,req,admin,client){
  if(req.method==="GET"){
   if(!admin)return reply("Denied",403);
   const data=await db.get("profiles",{type:"json"})||{};
   const key=await secret(db);
-  const list=Object.values(data).map(v=>open(key,v)).sort((a,b)=>b.date.localeCompare(a.date));
+  const list=Object.entries(data).map(([id,v])=>publicProfile(key,id,v)).sort((a,b)=>b.date.localeCompare(a.date));
   return Response.json(list,{headers:{"Cache-Control":"no-store"}});
+ }
+ if(req.method==="PATCH"&&admin){
+  const {id,admin:enabled,role}=await req.json();
+  if(typeof enabled!=="boolean"||!roles.includes(role))return reply("Invalid",400);
+  const key=await secret(db);
+  for(let i=0;i<5;i++){
+   const stored=await db.getWithMetadata("profiles",{type:"json"});
+   const users=stored?.data||{};
+   const token=Object.keys(users).find(k=>profileKey(k)===id);
+   if(!token)return reply("Missing",404);
+   users[token]=seal(key,{...open(key,users[token]),admin:enabled,role});
+   if((await db.set("profiles",JSON.stringify(users),{onlyIfMatch:stored.etag})).modified)return reply("ok");
+  }
+  return reply("Busy",503);
  }
  if(req.method!=="POST"||!client)return reply("Denied",403);
  const parts=(await req.text()).split("|");
@@ -74,6 +95,112 @@ export async function profiles(db,req,admin,client){
   users[id]=value;
   const result=await db.set("profiles",JSON.stringify(users),existing?{onlyIfMatch:existing.etag}:{onlyIfNew:true});
   if(result.modified)return reply("registered");
+ }
+ return reply("Busy",503);
+}
+const rowId=/^(b[0-9]{1,5}|n[a-f0-9]{32}|n[a-f0-9]{64})$/;
+const revision=/^[a-f0-9]{32}$/;
+function validFields(a){
+ return Array.isArray(a)&&a.length>=5&&a.length<=302&&(a.length-2)%3===0&&
+ a.every(x=>typeof x==="string"&&x.length<=3000&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(x))&&a[1].trim().length>0;
+}
+const currentRow=(state,id)=>state.queue[id]||state.live[id];
+const versionOf=(state,id)=>currentRow(state,id)?.split("|")[1]||"0";
+const readNew=(key,row)=>row?.split("|")[2]?.startsWith("~")?open(key,row.split("|")[2].slice(1)):null;
+function details(old,values,previousKind,kind){
+ const parts=[];
+ for(let i=0;i<Math.max(old.length,values.length);i++){
+  const label=i<2?["STIR","Tashkilot"][i]:(1+Math.floor((i-2)/3))+" · "+["Ism","Telefon","Lavozim"][(i-2)%3];
+  if((old[i]||"")!==(values[i]||""))parts.push(label+"   "+(old[i]||"—")+" → "+(values[i]||"—"));
+ }
+ if(previousKind!==kind)parts.push("Turi   "+(previousKind||"—")+" → "+(kind||"—"));
+ return parts.join("\n");
+}
+function accept(state,key,p){
+ const previous=readNew(key,currentRow(state,p.id));
+ const events=previous?.events||[];
+ events.push({rev:p.rev,who:p.who,at:new Date().toISOString(),title:(p.remove?"O‘chirildi":p.old.length?"Tahrir":"Yangi tashkilot")+" · "+p.values[1],detail:p.detail});
+ const packet={values:p.values,kind:p.kind,removed:p.remove,events:events.slice(-20)};
+ state.queue[p.id]=p.id+"|"+p.rev+"|~"+seal(key,packet);
+ for(const [rev,entry] of Object.entries(state.requests)){
+  if(open(key,entry).id===p.id)delete state.requests[rev];
+ }
+}
+export async function actions(db,registry,req,root,client){
+ const params=new URL(req.url).searchParams;
+ const token=req.headers.get("x-profile")||"";
+ let person;
+ if(client&&/^[a-f0-9]{32}$/.test(token)){
+  const record=(await registry.get("profiles",{type:"json"}))?.[token];
+  if(record)person=publicProfile(await secret(registry),token,record);
+ }
+ const admin=root||person?.admin;
+ if(!root&&!person)return reply("Profile required",403);
+ if(params.has("me"))return person?json(person):reply("Denied",403);
+ const reviewing=params.has("requests");
+ if(reviewing&&!admin)return reply("Denied",403);
+ const key=await secret(db);
+ if(req.method==="GET"){
+  const state=await db.get("directory",{type:"json"})||{live:{},queue:{}};
+  if(reviewing)return json(Object.values(state.requests||{}).map(x=>open(key,x)).sort((a,b)=>b.date.localeCompare(a.date)));
+  if(!person)return reply("Denied",403);
+  const rows=Object.entries(state.live).filter(([id])=>!state.queue[id]).map(([,row])=>row);
+  return reply(rows.map(row=>{
+   const [id,rev]=row.split("|");
+   if(params.has("versions"))return id+"|"+rev;
+   const packet=readNew(key,row);
+   return packet?id+"|"+rev+"|~"+Buffer.from(JSON.stringify(packet)).toString("base64"):row;
+  }).join("\n"));
+ }
+ if(req.method!=="POST")return reply("Method",405);
+ const body=await req.text();
+ if(body.length>110000)return reply("Large",413);
+ let input;try{input=JSON.parse(body);}catch{return reply("Update required",426);}
+ if(!input||typeof input.rev!=="string"||!revision.test(input.rev))return reply("Invalid",400);
+ if(!reviewing){
+  if(!person||(!admin&&(person.role==="view"||input.remove===true)))return reply("Denied",403);
+  if(typeof input.id!=="string"||!rowId.test(input.id)||typeof input.base!=="string"||
+    (input.base!=="0"&&!revision.test(input.base))||typeof input.remove!=="boolean"||
+    !validFields(input.values)||!Array.isArray(input.old)||(input.old.length&&!validFields(input.old))||
+    typeof input.kind!=="string"||input.kind.length>200||typeof input.oldKind!=="string"||input.oldKind.length>200)return reply("Invalid",400);
+ }
+ for(let i=0;i<6;i++){
+  const stored=await db.getWithMetadata("directory",{type:"json"});
+  const state=stored?.data||{live:{},queue:{}};
+  state.requests??={};
+  let result="ok";
+  if(reviewing){
+   const item=state.requests[input.rev];
+   if(!item)return reply("Already handled",409);
+   const p=open(key,item);
+   if(input.decision==="approve"){
+    if(versionOf(state,p.id)!==p.base)return reply("Conflict",409);
+    accept(state,key,p);
+   }else if(input.decision==="reject")delete state.requests[input.rev];
+   else return reply("Invalid",400);
+  }else{
+   const {id,base,rev,values,kind,remove}=input;
+   const live=versionOf(state,id);
+   if(live===rev)return reply("ok");
+   if(live!==base)return reply("Conflict",409);
+   const previous=readNew(key,currentRow(state,id));
+   if(previous?.removed)return reply("Deleted",409);
+   const old=previous?.values||input.old,oldKind=previous?.kind??input.oldKind;
+   const p={id,base,rev,values,kind,remove,old,oldKind,who:person.name,owner:person.id,date:new Date().toISOString(),detail:remove?"Tashkilot o‘chirildi":details(old,values,oldKind,kind)};
+   if(admin||person.role==="permanent")accept(state,key,p);
+   else{
+    for(const [rid,cipher] of Object.entries(state.requests)){
+     const pending=open(key,cipher);
+     if(pending.id===id&&pending.owner===person.id)delete state.requests[rid];
+    }
+    if(state.requests[rev])return reply("Conflict",409);
+    state.requests[rev]=seal(key,p);result="pending";
+   }
+  }
+  const text=JSON.stringify(state);
+  if(text.length>3900000)return reply("Full",413);
+  const saved=await db.set("directory",text,stored?{onlyIfMatch:stored.etag}:{onlyIfNew:true});
+  if(saved.modified)return reply(result);
  }
  return reply("Busy",503);
 }

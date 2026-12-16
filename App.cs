@@ -243,7 +243,9 @@ partial class App:Form,IMessageFilter {
   mode.SetBounds(340,165,140,30);mode.DropDownStyle=ComboBoxStyle.DropDownList;
   mode.Items.AddRange(new[]{"Asl nusxa","Lotin","Кирилл"});mode.SelectedIndex=0;
   Controls.Add(mode);mode.SelectedIndexChanged+=delegate{RenderCards();};
-  status=Caption("",285,64,644,24);
+  status=Caption("",285,64,460,24);
+  requests=ActionButton("So‘rovlar",752,63,177,ReviewRequests);
+  requests.Height=27;requests.Visible=false;
   historyButton=ActionButton("Tarix",801,161,127,delegate{ToggleHistory();});
   edit=ActionButton("Tahrirlash",438,26,150,EditRecord);
   erase=ActionButton("Tarixni tozalash",438,26,150,delegate{
@@ -272,8 +274,8 @@ partial class App:Form,IMessageFilter {
   VisibleChanged+=delegate{PositionUpdate();};
   
   updateTimer.Tick+=delegate{CheckRelease();};
-  syncTimer.Tick+=delegate{CheckData();};
-  Shown+=delegate{if(!testing){CheckRelease();updateTimer.Start();CheckData();syncTimer.Start();}};
+  syncTimer.Tick+=async delegate{await RefreshAccess();CheckData();};
+  Shown+=async delegate{if(!testing){edit.Enabled=false;CheckRelease();updateTimer.Start();await RefreshAccess();CheckData();syncTimer.Start();}};
   Disposed+=delegate{syncTimer.Dispose();updateTimer.Dispose();captionHost.Dispose();};
   scroll.SetBounds(1126,207,21,462);
   scroll.Anchor=AnchorStyles.Right|AnchorStyles.Top|AnchorStyles.Bottom;
@@ -358,7 +360,7 @@ partial class App:Form,IMessageFilter {
   changed=indices;data=loaded;editsPath=file;types=savedTypes;
   shared=path==null;syncState=links;baseCount=originalCount;syncButton.Enabled=shared;
   remoteChanges=false;RefreshSync();if(Visible&&!testing)CheckData();
-  Text="Tashkilotlar Plus  •  "+Release.Number+(userName==null?"":"  •  "+userName)+(shared?"":"  •  "+Path.GetFileName(path));
+  workbook=Path.GetFileName(path);SetWindowTitle();
   if(shared)RefreshNotices();
   RefreshTypes();ClearFields();
  }
@@ -387,6 +389,7 @@ partial class App:Form,IMessageFilter {
  }
  bool editorTest;
  void EditRecord(object sender,EventArgs e){
+  if(!testing&&!canEdit)return;
   viewed.Stop();
   using(var d=new Form{Text="Ma’lumotlarni tahrirlash",StartPosition=FormStartPosition.CenterParent,Font=Font,BackColor=BackColor,ClientSize=new Size(950,558),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
    Action<string,int,int,int> label=(v,x,y,w)=>d.Controls.Add(new Label{Text=v,Left=x,Top=y,Width=w,Height=24,ForeColor=navy});
@@ -431,10 +434,11 @@ partial class App:Form,IMessageFilter {
    Func<bool> leave=()=>clean()||MessageBox.Show(d,"Saqlanmagan o‘zgarishlardan voz kechilsinmi?","Tahrirlash",MessageBoxButtons.YesNo)==DialogResult.Yes;
    Action<string[]> show=a=>{
     current=a;org.Enabled=inn.Enabled=table.Enabled=plus.Enabled=save.Enabled=remove.Enabled=a!=null;
+    remove.Visible=canDelete||testing;
     kind.Enabled=a!=null;kind.Text=a==null?"":OrgType(a);
     org.Text=a==null?"":a[1];inn.Text=a==null?"":a[0];table.Rows.Clear();
     if(a!=null)for(int i=2;i<a.Length;i+=3)table.Rows.Add(a[i],a[i+1],a[i+2]);
-    notice.Text=a==null?"Chap tomondan tashkilotni tanlang.":shared?"Saqlangan ma’lumotlar barcha foydalanuvchilarga yuboriladi.":"Bu Excel ro‘yxatidagi tahrirlar faqat shu kompyuterda saqlanadi.";
+    notice.Text=a==null?"Chap tomondan tashkilotni tanlang.":shared?(canDelete||roleLabel=="Doimiy ruxsat"?"O‘zgarishlar tasdiqsiz saqlanadi.":"Saqlash orqali administratorga so‘rov yuboriladi."):"Alohida Excel fayli. Asosiy ro‘yxatga qayting.";
    };
    var found=new List<string[]>();bool busy=false;
    Action refresh=()=>{
@@ -464,28 +468,35 @@ partial class App:Form,IMessageFilter {
     if(Norm(v[1])==""){MessageBox.Show(d,"Tashkilot nomini kiriting.");return;}
     if(v[0]!=current[0]&&v[0]!=""&&!Regex.IsMatch(v[0],@"^[0-9]{9}$")){MessageBox.Show(d,"INN 9 ta raqamdan iborat bo‘lishi kerak.");return;}
     try{
-     if(!clean())SaveRecord(current,v,kind.Text.Trim());
+     if(!testing&&!clean()){
+      if(!shared){MessageBox.Show(d,"Tahrirlash uchun asosiy ro‘yxatni oching.");return;}
+      d.Enabled=false;
+      try{
+       string answer=await SubmitRecord(current,v,kind.Text.Trim());
+       if(answer=="pending"){
+        show(null);refresh();notice.Text="So‘rov yuborildi. Administrator tasdig‘ini kuting.";return;
+       }
+       show(v);refresh();busy=true;results.SelectedIndex=found.IndexOf(v);busy=false;
+       notice.Text="Saqlandi. GitHub orqali tarqatish navbatida.";return;
+      }finally{d.Enabled=true;}
+     }
+     if(testing&&!clean())SaveRecord(current,v,kind.Text.Trim());
      else v=current;
      show(v);refresh();busy=true;results.SelectedIndex=found.IndexOf(v);busy=false;
-     notice.Text="Shu kompyuterda saqlandi. Excel fayli o‘zgarmadi.";
-     if(shared&&!testing&&Pending()){
-      notice.Text="Saqlandi. Yuborilmoqda…";notice.Refresh();
-      d.Enabled=false;try{notice.Text=(await Push())?"Saqlandi. GitHub orqali tarqatish navbatida.":"Ziddiyat bor. «Ma’lumotlarni yangilash»ni bosing.";}
-      catch(Exception){notice.Text="Saqlandi. Yuborish uchun «Ma’lumotlarni yangilash»ni bosing.";}
-      finally{d.Enabled=true;RefreshSync();CheckData();}
-     }
-    }catch(Exception ex){MessageBox.Show(d,"Saqlab bo‘lmadi. "+ex.Message);}
+     notice.Text="O‘zgarish kiritilmadi.";
+    }catch(Exception ex){MessageBox.Show(d,RequestError(ex));}
    };
    save.Click+=commit;
-   remove.Click+=delegate{
-    if(current==null)return;
-    string prompt=current[1]+"\nINN (STIR)  "+current[0]+"\n\nTashkilot va unga biriktirilgan barcha foydalanuvchilar shu kompyuterdagi ro‘yxatdan o‘chirilsinmi?\nExcel fayli o‘zgarmaydi.";
+   remove.Click+=async delegate{
+    if(current==null||!canDelete||!shared)return;
+    string prompt=current[1]+"\nINN (STIR)  "+current[0]+"\n\nTashkilot va unga biriktirilgan barcha foydalanuvchilar umumiy ro‘yxatdan o‘chirilsinmi?\nExcel fayli o‘zgarmaydi.";
     if(!clean())prompt+="\nSaqlanmagan o‘zgarishlar ham yo‘qoladi.";
     if(MessageBox.Show(d,prompt,"Tashkilotni o‘chirish",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
     try{
-     SaveRecord(current,null);
+     d.Enabled=false;
+     await SubmitRecord(current,null,OrgType(current));
      show(null);refresh();notice.Text="Tashkilot o‘chirildi.";
-    }catch(Exception ex){MessageBox.Show(d,"O‘chirib bo‘lmadi. "+ex.Message);}
+    }catch(Exception ex){MessageBox.Show(d,RequestError(ex));}finally{d.Enabled=true;}
    };
    if(editorTest){
     query.Text="123456789";results.SelectedIndex=0;
@@ -506,7 +517,7 @@ partial class App:Form,IMessageFilter {
   }
  }
 
- void SaveRecord(string[] old,string[] values,string kind=null){
+ void SaveRecord(string[] old,string[] values,string kind=null,string approved=null,string serverId=null){
   var nextTypes=new Dictionary<string,string>(types);
   if(values!=null&&kind!=null)nextTypes[TypeKey(values)]=kind;
   var indices=new HashSet<int>(changed);
@@ -518,7 +529,13 @@ partial class App:Form,IMessageFilter {
    QueueRow(links,updated.Count,values,kind);
    updated.Add(values);
   }else for(int i=0;i<data.Count;i++)if(data[i]!=null&&data[i].SequenceEqual(old)){
-   updated[i]=values;indices.Add(i);QueueRow(links,i,values,kind);
+   updated[i]=values;indices.Add(i);
+   if(approved==null||i==data.FindIndex(a=>a!=null&&a.SequenceEqual(old)))QueueRow(links,i,values,kind);
+  }
+  if(approved!=null){
+   var entry=links.Elements().First(a=>(string)a.Attribute("id")==serverId||((int)a.Attribute("i")==data.Count&&old[1]==""));
+   entry.SetAttributeValue("id",serverId);entry.SetAttributeValue("rev",approved);entry.SetAttributeValue("pending",null);
+   if(values!=null)entry.Elements("change").Last().SetAttributeValue("id",approved);
   }
   Persist(updated,indices,nextTypes,links);
   AfterSave(old,values);
@@ -609,7 +626,7 @@ partial class App:Form,IMessageFilter {
   viewed.Stop();
   var items=browsing?history:matches;
   historyButton.Text=browsing?"Qidiruvga qaytish":"Tarix";
-  edit.Visible=!browsing;
+  edit.Visible=!browsing&&shared;
   erase.Visible=browsing&&history.Count>0;
   pages.Clear();
   int offset=0;
@@ -870,7 +887,7 @@ partial class App:Form,IMessageFilter {
  }
  static bool Register(){
   userName=ReadProfile(UserFile);
-  if(userName!=null)return true;
+  if(userName!=null&&(File.Exists(UserFile+".id")||File.Exists(UserFile+".token"))){credential=GetCredential();return true;}
   using(var d=new Form{Text="Tashkilotlar Plus",ClientSize=new Size(472,322),StartPosition=FormStartPosition.CenterScreen,
    FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Color.White,Font=new Font("Segoe UI",10)}){
    var title=new Label{Text="Ro‘yxatdan o‘tish",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=26,Top=20,Width=420,Height=44};
@@ -886,9 +903,7 @@ partial class App:Form,IMessageFilter {
     submit.Enabled=input.Enabled=false;note.Text="Ro‘yxatdan o‘tilmoqda…";
     try{
      Directory.CreateDirectory(Path.GetDirectoryName(UserFile));
-     string idPath=UserFile+".id";
-     if(!File.Exists(idPath))File.WriteAllText(idPath,NewId());
-     string id=File.ReadAllText(idPath).Trim();
+     string id=credential=GetCredential();
      using(var c=SyncClient()){
       string answer=await c.UploadStringTaskAsync(endpoint+"?users=1","POST",id+"|"+name);
       if(d.IsDisposed)return;
@@ -1059,6 +1074,10 @@ partial class App:Form,IMessageFilter {
       ok &= client.Merge(other,p=>DialogResult.Cancel)==0&&client.Pending()&&client.UnreadCount==2;
       ok &= client.Merge(other,p=>DialogResult.Yes)==1&&!client.Pending();
       ok &= client.UnreadCount==3&&client.inbox.Any(n=>(string)n.Attribute("who")=="Muallif noma’lum");
+      string deletion=NewId();
+      var packet=new {values=sample,kind="Maktab",removed=true,events=new[]{new {rev=deletion,who="Admin",at=DateTime.UtcNow.ToString("o"),title="Deleted",detail="Test"}}};
+      string encoded=Convert.ToBase64String(Encoding.UTF8.GetBytes(json.Serialize(packet)));
+      ok &= client.Merge(id+"|"+deletion+"|~"+encoded,p=>DialogResult.Cancel)==1&&!client.SearchEditor("999999987").Any();
       File.Delete(client.seenFile);
       File.Delete(client.editsPath);
      }

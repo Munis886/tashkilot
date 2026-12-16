@@ -14,6 +14,21 @@ summary{cursor:pointer;font-weight:650;color:#00685f}
 #admin th{color:#00685f}
 #admin .secondary{background:#e8f1f2;color:#142f49}
 @media(max-width:600px){#admin{padding:16px}#admin table{font-size:13px}}
+#admin select{font:inherit;width:100%;padding:9px 6px;border:1px solid #a4bac5;border-radius:7px;background:white;color:#142f49}
+#admin input[type=checkbox]{appearance:none;display:inline-block;position:relative;border:0;border-radius:20px;background:#758999;width:46px;height:26px;margin:0;padding:0;cursor:pointer;vertical-align:middle}
+#admin input[type=checkbox]:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;border-radius:50%;background:white}
+#admin input[type=checkbox]:checked{background:#00756c}
+#admin input[type=checkbox]:checked:before{left:23px}
+#admin .controls{overflow:auto}
+#admin table{min-width:665px}
+#admin th:nth-child(3){width:29%}
+#admin th:last-child{width:16%}
+#admin .review{margin:14px 0;padding:18px;border:1px solid #c1d0da;border-radius:14px}
+#admin .review p{white-space:pre-wrap;color:#142f49;overflow-wrap:anywhere}
+#admin .review button{margin-top:8px}
+#admin .reject{background:#9c2938}
+#admin .hint{font-size:14px;color:#466170}
+#admin button:disabled{opacity:.55;cursor:wait}
 </style>
 <main><header><b>+</b> Tashkilotlar Plus</header>
 <article><section><small>WINDOWS &nbsp; / &nbsp; <span id="version">...</span></small>
@@ -34,7 +49,11 @@ summary{cursor:pointer;font-weight:650;color:#00685f}
 <div id="directory" hidden>
 <button id="reload" type="button">Yangilash</button>
 <button id="logout" type="button" class="secondary">Chiqish</button>
-<table><thead><tr><th>Foydalanuvchi nomi</th><th>Ro‘yxatdan o‘tgan vaqt (Toshkent)</th></tr></thead><tbody></tbody></table>
+<h2 id="pendingTitle">Tasdiqlash so‘rovlari</h2>
+<div id="requests"></div>
+<h2>Foydalanuvchi huquqlari</h2>
+<p class="hint">Oddiy foydalanuvchi tasdiqlashga so‘rov yuboradi. Doimiy ruxsat bilan tasdiqsiz qo‘shish va tahrirlash mumkin. Admin so‘rovlarni tasdiqlaydi va tashkilotlarni o‘chira oladi. Adminlik o‘chirilganda tanlangan rol yana ishlaydi.</p>
+<div class="controls"><table><thead><tr><th>Foydalanuvchi nomi</th><th>Ro‘yxatdan o‘tgan vaqt (Toshkent)</th><th>Rol</th><th>Admin</th></tr></thead><tbody></tbody></table></div>
 </div>
 </details></main>
 <script src="app.js"></script></html>

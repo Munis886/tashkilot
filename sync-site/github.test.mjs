@@ -32,3 +32,54 @@ assert.equal((await profiles(db,new Request(url),false,true)).status,403);
 const names=await (await profiles(userDB,new Request(url),true,false)).json();
 assert.deepEqual(names.map(u=>u.name),["O‘ktam"]);
 console.log("Registration, encryption, duplicate and access checks passed");
+import {actions} from './github.mjs';
+function storeMock(){
+ const m=new Map();
+ return {get:async k=>structuredClone(m.get(k)),getWithMetadata:async k=>m.has(k)?{data:structuredClone(m.get(k)),etag:"tag"}:null,
+ set:async(k,v)=>{m.set(k,['profiles','directory'].includes(k)?JSON.parse(v):v);return {modified:true}}};
+}
+const orgs=storeMock(),reg=storeMock();
+const user="b".repeat(32),boss="c".repeat(32),record="d".repeat(32);
+const req=(path,id,body,method)=>new Request(url+'?'+path,{method:method||(body?'POST':'GET'),headers:{"x-profile":id},body:body?JSON.stringify(body):undefined});
+for(const token of [user,boss])assert.equal((await profiles(reg,new Request(url,{method:'POST',body:token+"|User "+token[0]}),false,true)).status,200);
+const directory=await (await profiles(reg,req("users",""),true,false)).json();
+const update=(id,role,admin,root=true)=>profiles(reg,req('users','',{id,role,admin},'PATCH'),root,!root);
+const uid=directory.find(p=>p.name==="User b").id,aid=directory.find(p=>p.name==="User c").id;
+assert.notEqual(uid,user);
+assert.equal((await update(uid,'permanent',true,false)).status,403);
+assert.equal((await update(aid,'normal',true)).status,200);
+const call=(path,id,body)=>actions(orgs,reg,req(path,id,body),false,true);
+const item={id:'b42',rev:record,base:'0',old:['1','Old','','',''],oldKind:'',values:['1','New','Name','123',''],kind:'MTT',remove:false};
+assert.equal((await call('submit','',item)).status,403);
+assert.equal((await call('submit',user,{...item,remove:true})).status,403);
+assert.equal(await (await call('submit',user,item)).text(),'pending');
+assert.equal((await call('requests',user)).status,403);
+assert.equal(await (await call('versions',user)).text(),'');
+assert.deepEqual(Object.keys((await orgs.get('directory')).queue),[]);
+assert.equal((await (await call('requests',boss)).json())[0].who,'User b');
+const decide=decision=>call('requests',boss,{decision,rev:record});
+assert.equal((await decide('reject')).status,200);
+assert.equal((await decide('approve')).status,409);
+await call('submit',user,item);
+assert.equal((await decide('approve')).status,200);
+assert.equal((await decide('approve')).status,409);
+async function syncData(){
+ const sealed=await (await relay(orgs,new Request(url))).text();
+ assert(!sealed.includes("Name"));
+ assert.equal(await (await relay(orgs,new Request(url,{method:'POST',body:'d'.repeat(40)}),async()=>new Response(sealed))).text(),'published');
+ const str=await (await call('data',user)).text();
+ return JSON.parse(Buffer.from(str.split("|~")[1],"base64").toString());
+}
+assert.equal((await syncData()).values[1],'New');
+const change={...item,base:record,rev:'e'.repeat(32),values:['1','New','Name','456','']};
+await update(uid,'view',false);
+assert.equal((await call('submit',user,change)).status,403);
+await update(uid,'permanent',false);
+assert.equal((await call('submit',user,{...change,remove:true})).status,403);
+assert.equal(await (await call('submit',user,change)).text(),'ok');
+assert.equal((await syncData()).values[3],'456');
+assert.equal(await (await call('submit',boss,{...change,base:change.rev,rev:"f".repeat(32),remove:true})).text(),'ok');
+assert.equal((await syncData()).removed,true);
+await update(aid,'normal',false);
+assert.equal((await call('requests',boss)).status,403);
+console.log("Role changes, request review, synchronization, deletion and revocation passed");
