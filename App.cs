@@ -1,0 +1,1000 @@
+﻿using System;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Xml.Linq;
+using System.Drawing;
+using System.Collections.Generic;
+using System.Windows.Forms;
+using System.Text.RegularExpressions;
+using System.Security.Cryptography;
+using System.Net;
+using System.Text;
+
+partial class App:Form,IMessageFilter {
+ static XNamespace ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+ static XElement Xml(ZipArchive z,string path){
+  var entry=z.GetEntry("xl/"+path+".xml");
+  if(entry==null) return null;
+  using(var stream=entry.Open()) return XElement.Load(stream);
+ }
+ static string Str(XElement el){return String.Concat(el.Descendants(ns+"t").Select(t=>t.Value));}
+ static List<string[]> Read(Stream input){
+  var list=new List<string[]>();
+  using(var z=new ZipArchive(input)){
+   var s=Xml(z,"sharedStrings");
+   string[] strings=s==null?new string[0]:s.Elements(ns+"si").Select(Str).ToArray();
+   foreach(var entry in z.Entries.Where(e=>Regex.IsMatch(e.FullName,@"^xl/worksheets/sheet\d+\.xml$"))){
+    XElement sheet;
+    using(var st=entry.Open())sheet=XElement.Load(st);
+    int org=-1,inn=-1,person=-1,phone=-1,accountant=-1,accountPhone=-1;
+    foreach(var row in sheet.Descendants(ns+"row")){
+     var a=Enumerable.Repeat("",26).ToArray();
+     foreach(var cell in row.Elements(ns+"c")){
+      string pos=(string)cell.Attribute("r")??"";
+      if(!Regex.IsMatch(pos,@"^[A-Z]\d+$"))continue;
+      string t=(string)cell.Attribute("t"),v=(string)cell.Element(ns+"v")??"";
+      decimal num;
+      if((t==null||t=="n")&&decimal.TryParse(v,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out num))v=num.ToString("0");
+      a[pos[0]-65]=(t=="s"?strings[int.Parse(v)]:t=="inlineStr"?Str(cell):v).Trim();
+     }
+     if(org<0){
+      var h=a.Select(Norm).ToArray();
+      org=Array.IndexOf(h,"tashkilotnomi");
+      inn=Array.FindIndex(h,x=>x=="stir"||x=="inn");
+      if(org<0||inn<0)break;
+      phone=Array.FindIndex(h,x=>x.Contains("edo")&&x.Contains("telefon"));
+      person=Array.FindIndex(h,x=>x.Contains("edo")&&!x.Contains("telefon"));
+      if(person<0&&phone>=0)person=Array.IndexOf(h,"fish");
+      accountant=Array.FindIndex(h,x=>x.StartsWith("buxgalter")&&x.Contains("fish"));
+      accountPhone=Array.FindIndex(h,x=>x.StartsWith("bu")&&x.Contains("alter")&&x.Contains("telefon"));
+      if(phone<0){
+       person=Array.IndexOf(h,"mahallaraisifish");
+       phone=Array.IndexOf(h,"mahallaraisitelefon");
+      }
+      continue;
+     }
+     if(a[org]=="")continue;
+     var record=new List<string>{a[inn],a[org]};
+     string[] people=(person<0?"":a[person]).Split('\n'),phones=(phone<0?"":a[phone]).Split('\n');
+     if(people.Length==phones.Length){
+      for(int i=0;i<people.Length;i++)record.AddRange(new[]{people[i].Trim(),phones[i].Trim(),""});
+     }else record.AddRange(new[]{String.Join("\n",people),String.Join("\n",phones),""});
+     string who=accountant<0?"":a[accountant],tel=accountPhone<0?"":a[accountPhone];
+     if(who!=""||tel!=""){
+      if(record[2]==""&&record[3]=="")record.RemoveRange(2,3);
+      record.AddRange(new[]{who,tel,"Buxgalter"});
+     }
+     list.Add(record.ToArray());
+    }
+   }
+  }
+  if(list.Count==0)throw new Exception("Tashkilotlar topilmadi.");
+  return list;
+ }
+ static string[] lat="a b v g d e yo j z i y k l m n o p r s t u f x ts ch sh sh _ i _ e yu ya o q g h".Split();
+ static string Norm(string v){
+  const string abc="абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ";
+  var b=new System.Text.StringBuilder();
+  foreach(char c in v.ToLowerInvariant()){
+   int i=abc.IndexOf(c);
+   if(i>=0)b.Append(lat[i]);
+   else if(c>='a'&&c<='z'||char.IsDigit(c))b.Append(c);
+  }
+  return b.ToString().Replace("_","").Replace("ye","e");
+ }
+ List<string[]> data;
+ Dictionary<string,string> types=new Dictionary<string,string>();
+ static string TypeKey(string[] a){return a[0]==""?"name:"+Norm(a[1]):"inn:"+a[0];}
+ string OrgType(string[] a){
+  string value;
+  if(types.TryGetValue(TypeKey(a),out value))return value;
+  string name=Norm(a[1]);
+  if(name.EndsWith("mfy")||a[4]=="MFY raisi")return "Mahalla";
+  if(name.Contains("oilaviypoliklinika"))return "Oilaviy poliklinika";
+  if(name.Contains("maktabgachatalimtashkilot")||name.EndsWith("mtt"))return "MTT";
+  if(name.EndsWith("maktabi")||name.EndsWith("maktab"))return "Maktab";
+  return "";
+ }
+ TextBox[] q={new TextBox(),new TextBox(),new TextBox()};
+ Panel board=new DocumentPanel();
+ List<string[]> matches=new List<string[]>();
+ VScrollBar scroll=new VScrollBar{LargeChange=1,SmallChange=1};
+ Button historyButton,erase,edit;
+ string editsPath;
+ HashSet<int> changed=new HashSet<int>();
+ List<string[]> history=new List<string[]>();
+ bool browsing;
+ int savedIndex;
+ int savedPage;
+ Timer viewed=new Timer{Interval=600};
+ static string pathHistory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tashkilotlar","Tarix.xml");
+ Font titleFont=new Font("Segoe UI",17,FontStyle.Bold), keyFont=new Font("Segoe UI",11,FontStyle.Bold),valueFont=new Font("Segoe UI",16,FontStyle.Bold);
+ Label count=new Label(),source=new Label();
+ Color navy=Color.FromArgb(20,47,73), teal=Color.FromArgb(0,116,108);
+ Label Caption(string value,int x,int y,int w,int h){
+  var l=new Label{Text=value,Left=x,Top=y,Width=w,Height=h,TextAlign=ContentAlignment.MiddleLeft,ForeColor=navy};
+  Controls.Add(l);return l;
+ }
+ Button ActionButton(string title,int x,int y,int w,EventHandler fn){
+  var b=new Button{Text=title,Left=x,Top=y,Width=w,Height=34,BackColor=teal,ForeColor=Color.White,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
+  b.FlatAppearance.BorderSize=0;b.Click+=fn;Controls.Add(b);return b;
+ }
+ ComboBox mode=new ComboBox();
+ Label status;
+ string ConvertName(string v){
+  if(mode.SelectedIndex<=0)return v;
+  bool latin=mode.SelectedIndex==1;
+  return Regex.Replace(v,latin?@"[А-Яа-яЁёҚқҲҳҒғЎў]+":@"[a-zA-Z][a-zA-Z'‘’ʻʼ`]*",m=>{
+   string w=m.Value,l=w.ToLowerInvariant();
+   bool caps=w.Count(char.IsUpper)>1&&!w.Any(char.IsLower);
+   string r="";
+   for(int i=0;i<w.Length;i++){
+    bool upper=char.IsUpper(w[i]);
+    string t=l[i].ToString();
+    if(latin){
+     int k="абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ".IndexOf(l[i]);
+     if(k>=0)t=lat[k];
+     if(t=="_")t=l[i]=='ъ'?"’":"";
+     if(l[i]=='ў')t="o‘";
+     if(l[i]=='ғ')t="g‘";
+     if(l[i]=='е'&&(i==0||"аеиоуўэяюёъь".Contains(l[i-1])))t="ye";
+    }else{
+     string pair=i+1<l.Length?l.Substring(i,2):"";
+     int p=Array.IndexOf(new[]{"sh","ch","yo","yu","ya","ye","ts"},pair);
+     if(pair=="yo"&&i+2<l.Length&&"'‘’ʻʼ`".Contains(l[i+2]))p=-1;
+     if(p>=0){t="шчёюяец"[p].ToString();i++;}
+     else if(pair.Length==2&&"og".Contains(l[i])&&"'‘’ʻʼ`".Contains(l[i+1])){t=l[i]=='o'?"ў":"ғ";i++;}
+     else if(l[i]=='e'&&(i==0||"aeiou".Contains(l[i-1])))t="э";
+     else if(char.IsLetter(l[i]))t="абсдефгҳижклмнопқрстуввхйз"[l[i]-'a'].ToString();
+     else if(i+1<l.Length)t="ъ";
+    }
+    if(caps)t=t.ToUpperInvariant();
+    else if(upper&&t.Length>0)t=char.ToUpperInvariant(t[0])+t.Substring(1);
+    r+=t;
+   }
+   return r;
+  });
+ }
+ bool dark;
+ Color surface{get{return dark?Color.FromArgb(37,48,64):Color.White;}}
+ Color ink{get{return dark?Color.WhiteSmoke:navy;}}
+ Color accent{get{return dark?Color.FromArgb(101,224,208):teal;}}
+ static string ThemePath{get{return pathHistory+".theme";}}
+ void StyleWindow(Form form){
+  form.BackColor=dark?Color.FromArgb(17,24,35):Color.FromArgb(242,246,249);
+  foreach(Control c in form.Controls){
+   if(c is Label){c.ForeColor=c==count?accent:ink;c.BackColor=form.BackColor;}
+   if(c is ComboBox||c is TextBox||c is ListBox){
+    c.BackColor=surface;c.ForeColor=ink;
+    if(c is ComboBox)((ComboBox)c).FlatStyle=FlatStyle.Flat;
+   }
+   var grid=c as DataGridView;
+   if(grid!=null){
+    grid.BackgroundColor=grid.DefaultCellStyle.BackColor=surface;
+    grid.DefaultCellStyle.ForeColor=ink;
+    grid.EnableHeadersVisualStyles=false;
+    grid.ColumnHeadersDefaultCellStyle.BackColor=navy;
+    grid.ColumnHeadersDefaultCellStyle.ForeColor=Color.White;
+   }
+  }
+ }
+ void ChooseTheme(bool night){
+  try{
+   Directory.CreateDirectory(Path.GetDirectoryName(ThemePath));
+   File.WriteAllText(ThemePath,night?"dark":"light");
+  }catch(Exception){MessageBox.Show(this,"Rejimni saqlab bo‘lmadi.");}
+  dark=night;StyleWindow(this);RenderCards();
+ }
+ void Settings(object sender,EventArgs args){
+  var menu=new ContextMenuStrip{BackColor=surface,ForeColor=ink,ShowImageMargin=false,ShowCheckMargin=true};
+  foreach(bool night in new[]{false,true}){
+   bool choice=night;
+   var item=new ToolStripMenuItem(night?"Tungi rejim":"Kunduzgi rejim"){Checked=night==dark,ForeColor=ink};
+   item.Click+=delegate{ChooseTheme(choice);};
+   menu.Items.Add(item);
+  }
+  menu.Closed+=delegate{BeginInvoke(new Action(menu.Dispose));};
+  var button=(Button)sender;menu.Show(button,0,button.Height);
+ }
+ ComboBox typeFilter=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList};
+ static readonly string[] standardTypes={"Tashkilot","Mahalla","MTT","Maktab","Oilaviy poliklinika","Boshqa"};
+ string[] AllTypes(){
+  return standardTypes.Concat(types.Values).Where(t=>t!="").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+ }
+ void RefreshTypes(){
+  string previous=typeFilter.Text;
+  typeFilter.BeginUpdate();typeFilter.Items.Clear();
+  typeFilter.Items.AddRange(new[]{"Barcha turlar","Belgilanmagan"});
+  typeFilter.Items.AddRange(AllTypes());
+  typeFilter.SelectedIndex=Math.Max(0,typeFilter.Items.IndexOf(previous));
+  typeFilter.EndUpdate();
+ }
+ bool MatchesType(string[] a){
+  if(typeFilter.SelectedIndex<=0)return true;
+  string kind=OrgType(a);
+  return typeFilter.SelectedIndex==1?kind=="":String.Equals(kind,(string)typeFilter.SelectedItem,StringComparison.OrdinalIgnoreCase);
+ }
+ App(){
+  Text="Tashkilotlar Plus  •  "+Release.Number;Font=new Font("Segoe UI",10);
+  BackColor=Color.FromArgb(242,246,249);StartPosition=FormStartPosition.CenterScreen;
+  MinimumSize=new Size(960,540);ClientSize=new Size(1160,690);
+  var heading=Caption("Tashkilotlar",22,10,265,42);
+  heading.Font=new Font("Segoe UI",19,FontStyle.Bold);
+  source=Caption("",24,54,560,24);
+  ActionButton("Excel faylini ochish",600,26,170,OpenFile);
+  ActionButton("Asosiy ro‘yxat",782,26,147,delegate{LoadData(null);});
+  ActionButton("Sozlamalar",285,26,140,Settings);
+  int[] left={24,168,415}, widths={132,235,180};
+  Caption("Tashkilot turi",607,92,200,24);
+  typeFilter.SetBounds(607,119,200,30);
+  typeFilter.Font=new Font("Segoe UI",11);
+  typeFilter.SelectionChangeCommitted+=delegate{Filter();};
+  Controls.Add(typeFilter);
+  for(int i=0;i<3;i++){
+   Caption(new[]{"INN (STIR)","Tashkilot nomi","Foydalanuvchi nomi"}[i],left[i],92,widths[i],24);
+   q[i].SetBounds(left[i],119,widths[i],30);q[i].Font=new Font("Segoe UI",12);
+   Controls.Add(q[i]);q[i].TextChanged+=delegate{Filter();};
+  }
+  ActionButton("Tozalash",819,116,110,delegate{ClearFields();});
+  count=Caption("",24,162,205,32);count.ForeColor=teal;
+  Caption("Nom yozuvi",235,162,100,32);
+  mode.SetBounds(340,165,140,30);mode.DropDownStyle=ComboBoxStyle.DropDownList;
+  mode.Items.AddRange(new[]{"Asl nusxa","Lotin","Кирилл"});mode.SelectedIndex=0;
+  Controls.Add(mode);mode.SelectedIndexChanged+=delegate{RenderCards();};
+  status=Caption("",495,162,271,32);
+  historyButton=ActionButton("Tarix",801,161,127,delegate{ToggleHistory();});
+  edit=ActionButton("Tahrirlash",438,26,150,EditRecord);
+  erase=ActionButton("Tarixni tozalash",438,26,150,delegate{
+   if(MessageBox.Show("Tarixdagi barcha yozuvlar o‘chirilsinmi?","Tarix",MessageBoxButtons.YesNo)==DialogResult.Yes){
+    history.Clear();RenderCards();SaveHistory();
+   }
+  });
+  source.Width=260;
+  updateButton=ActionButton("Yangilash",0,0,130,UpdateApp);
+  updateButton.Visible=false;
+  updateButton.Font=new Font("Segoe UI",9,FontStyle.Bold);
+  captionHost.Controls.Add(updateButton);
+  syncButton=ActionButton("Ma’lumotlarni yangilash",0,0,218,SyncClick);
+  captionHost.Controls.Add(syncButton);
+  syncButton.Visible=false;
+  syncButton.Height=26;syncButton.Font=updateButton.Font;
+  syncButton.BackColor=Color.FromArgb(255,211,51);syncButton.ForeColor=Color.Black;
+  syncButton.FlatAppearance.MouseOverBackColor=Color.Gold;
+  RoundButton(syncButton);
+  updateButton.Left=224;
+  updateButton.BackColor=Color.FromArgb(25,103,226);
+  updateButton.FlatAppearance.MouseOverBackColor=Color.FromArgb(40,125,244);
+  updateButton.Height=26;
+  RoundButton(updateButton);
+  LocationChanged+=delegate{PositionUpdate();};
+  SizeChanged+=delegate{PositionUpdate();};
+  VisibleChanged+=delegate{PositionUpdate();};
+  
+  updateTimer.Tick+=delegate{CheckRelease();};
+  syncTimer.Tick+=delegate{CheckData();};
+  Shown+=delegate{if(!testing){CheckRelease();updateTimer.Start();CheckData();syncTimer.Start();}};
+  Disposed+=delegate{syncTimer.Dispose();updateTimer.Dispose();captionHost.Dispose();};
+  scroll.SetBounds(1126,207,21,462);
+  scroll.Anchor=AnchorStyles.Right|AnchorStyles.Top|AnchorStyles.Bottom;
+  Controls.Add(scroll);
+  scroll.ValueChanged+=delegate{Scrolled();};
+  board.Paint+=DrawPages;
+  board.MouseClick+=ClickPage;
+  board.MouseMove+=(sender,e)=>{int i;var cell=Hit(e.Location,out i);board.Cursor=cell!=null&&cell.Value!=""?Cursors.Hand:Cursors.Default;};
+  viewed.Tick+=delegate{Remember();};
+  ReadHistory();
+  board.SetBounds(16,207,1104,462);
+  board.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
+  Controls.Add(board);
+  try{dark=File.Exists(ThemePath)&&File.ReadAllText(ThemePath)=="dark";}catch(IOException){}
+  StyleWindow(this);LoadData(null);
+  board.SizeChanged+=delegate{RenderCards();};
+  Shown+=delegate{Application.AddMessageFilter(this);q[0].Focus();};
+  FormClosed+=delegate{Application.RemoveMessageFilter(this);Remember();viewed.Dispose();};
+ }
+ void ClearFields(){Remember();browsing=false;typeFilter.SelectedIndex=0;foreach(var t in q)t.Clear();Filter();q[0].Focus();}
+ void OpenFile(object sender,EventArgs e){
+  using(var d=new OpenFileDialog{Filter="Excel (*.xlsx)|*.xlsx"}){
+   if(d.ShowDialog()==DialogResult.OK)try{LoadData(d.FileName);}catch(Exception ex){MessageBox.Show("Excel faylini o‘qib bo‘lmadi. "+ex.Message);}
+  }
+ }
+ void LoadData(string path){
+  List<string[]> loaded;
+  string file;
+  using(Stream stream=path==null?typeof(App).Assembly.GetManifestResourceStream("data"):File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite))
+  using(var hash=System.Security.Cryptography.SHA256.Create()){
+   file=pathHistory+"."+BitConverter.ToString(hash.ComputeHash(stream))+".xml";
+   stream.Position=0;
+   loaded=Read(stream);
+  }
+  // Keep existing indices stable for saved edits.
+  var chairs=new Dictionary<int,string[]>();
+
+  if(path==null){
+   using(var stream=typeof(App).Assembly.GetManifestResourceStream("mahalla")){
+    foreach(var row in XElement.Load(stream).Elements("row")){
+     var record=new[]{(string)row.Attribute("C"),(string)row.Attribute("B"),
+      (string)row.Attribute("D"),(string)row.Attribute("E"),"MFY raisi"};
+     int index=loaded.FindIndex(a=>a[0]==record[0]);
+     if(index<0)loaded.Add(record);
+     else{
+      chairs[index]=record;
+
+      loaded[index]=record;
+     }
+    }
+   }
+  }
+  var indices=new HashSet<int>();
+  int originalCount=loaded.Count;
+  var links=new XElement("sync");
+  var savedTypes=new Dictionary<string,string>();
+  if(File.Exists(file)){
+   var edits=XElement.Load(file);
+   if(edits.Element("sync")!=null)links=new XElement(edits.Element("sync"));
+   foreach(var type in edits.Elements("type"))savedTypes[(string)type.Attribute("key")]=type.Value;
+   foreach(var row in edits.Elements("row")){
+    int i=(int)row.Attribute("i");
+    if(i<0||i>100000)throw new InvalidDataException();
+    while(loaded.Count<=i)loaded.Add(null);
+    if((bool?)row.Attribute("deleted")==true){
+     loaded[i]=null;indices.Add(i);continue;
+    }
+    var values=row.Elements("v").Select(v=>v.Value).ToArray();
+    values=Upgrade(values);
+    if(values.Length<5||(values.Length-2)%3!=0)throw new InvalidDataException("Saqlangan yozuvni o‘qib bo‘lmadi.");
+    loaded[i]=values;indices.Add(i);
+   }
+  }
+  foreach(int existingMahalla in chairs.Keys.Where(indices.Contains)){
+   var chair=chairs[existingMahalla];
+   var saved=loaded[existingMahalla];
+   if(saved==null)continue;
+   if(saved[0]==chair[0] && saved.Length==5 && saved.Skip(2).All(String.IsNullOrWhiteSpace))
+    Array.Copy(chair,2,saved,2,3);
+  }
+  changed=indices;data=loaded;editsPath=file;types=savedTypes;
+  shared=path==null;syncState=links;baseCount=originalCount;syncButton.Enabled=shared;
+  remoteChanges=false;RefreshSync();if(Visible&&!testing)CheckData();
+  source.Text=path==null?"Tashkilotlar va MFY   •   Dasturga kiritilgan ro‘yxat":Path.GetFileName(path);
+  RefreshTypes();ClearFields();
+ }
+ static string[] Upgrade(string[] a){return a.Length==4?a.Concat(new[]{""}).ToArray():a;}
+ static int FindUser(string[] a,string key){
+  for(int i=2;i<a.Length;i+=3)if(Norm(a[i]).Contains(key))return i;
+  return -1;
+ }
+
+
+ IEnumerable<string[]> SearchEditor(string query){
+  var terms=Regex.Split(query,@"\s+").Select(Norm).Where(t=>t!="").ToArray();
+  var seen=new HashSet<string>();
+  return data.Where(a=>a!=null&&terms.Length>0&&terms.All(t=>Norm(a[0]).Contains(t)||Norm(a[1]).Contains(t)||FindUser(a,t)>=0)&&seen.Add(String.Join("\t",a)));
+ }
+ bool editorTest;
+ void EditRecord(object sender,EventArgs e){
+  viewed.Stop();
+  using(var d=new Form{Text="Ma’lumotlarni tahrirlash",StartPosition=FormStartPosition.CenterParent,Font=Font,BackColor=BackColor,ClientSize=new Size(950,558),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
+   Action<string,int,int,int> label=(v,x,y,w)=>d.Controls.Add(new Label{Text=v,Left=x,Top=y,Width=w,Height=24,ForeColor=navy});
+   label("INN, tashkilot yoki foydalanuvchi nomi",18,18,340);
+   var query=new TextBox{Left=18,Top=46,Width=330};
+   var results=new ListBox{Left=18,Top=85,Width=330,Height=390,HorizontalScrollbar=true,IntegralHeight=false};
+   var create=new Button{Text="+ Yangi tashkilot",Left=18,Top=485,Width=330,Height=40,BackColor=teal,ForeColor=Color.White};
+   d.Controls.Add(create);
+   var info=new Label{Left=18,Top=530,Width=330,ForeColor=teal};
+   label("Tashkilot nomi",370,18,500);
+   var org=new TextBox{Left=370,Top=46,Width=558,Height=66,Multiline=true,ScrollBars=ScrollBars.Vertical};
+   label("INN (STIR)",370,122,230);
+   label("Tashkilot turi",620,122,300);
+   var kind=new ComboBox{Left=620,Top=148,Width=308,DropDownStyle=ComboBoxStyle.DropDown};
+   kind.Items.AddRange(AllTypes());
+   d.Controls.Add(kind);
+   var inn=new TextBox{Left=370,Top=148,Width=230};
+   var remove=new Button{Text="Tashkilotni o‘chirish",Left=370,Top=485,Width=245,Height=40,BackColor=Color.Firebrick,ForeColor=Color.White};
+   d.Controls.Add(remove);
+   label("Foydalanuvchilar",370,199,250);
+   var plus=new Button{Text="+",Left=872,Top=184,Width=56,Height=38,Font=titleFont,BackColor=teal,ForeColor=Color.White};
+   var table=new DataGridView{Left=370,Top=230,Width=558,Height=235,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,BackgroundColor=Color.White,ColumnHeadersHeight=48,EditMode=DataGridViewEditMode.EditOnEnter};
+   table.RowTemplate.Height=32;
+   foreach(string k in new[]{"Foydalanuvchi nomi","Telefon raqami","Lavozimi yoki vazifasi"}){
+    int col=table.Columns.Add(k,k);table.Columns[col].SortMode=DataGridViewColumnSortMode.NotSortable;
+   }
+   var save=new Button{Text="Saqlash",Left=780,Top=485,Width=148,Height=40,BackColor=teal,ForeColor=Color.White};
+   var notice=new Label{Left=370,Top=529,Width=558,Height=28,ForeColor=teal,Text="Chap tomondan tashkilotni tanlang."};
+   d.Controls.AddRange(new Control[]{query,results,info,org,inn,plus,table,notice,save});
+   string[] current=null;
+   Func<string[]> collect=()=>{
+    table.EndEdit();
+    var values=new List<string>{inn.Text.Trim(),org.Text.Trim()};
+    foreach(DataGridViewRow row in table.Rows){
+     var cells=row.Cells.Cast<DataGridViewCell>().Select(c=>Convert.ToString(c.Value).Trim()).ToArray();
+     if(cells.Any(v=>v!=""))values.AddRange(cells);
+    }
+    if(values.Count==2)values.AddRange(new[]{"","",""});
+    return values.ToArray();
+   };
+   Func<bool> clean=()=>current==null||(current.SequenceEqual(collect())&&kind.Text.Trim()==OrgType(current));
+   Func<bool> leave=()=>clean()||MessageBox.Show(d,"Saqlanmagan o‘zgarishlardan voz kechilsinmi?","Tahrirlash",MessageBoxButtons.YesNo)==DialogResult.Yes;
+   Action<string[]> show=a=>{
+    current=a;org.Enabled=inn.Enabled=table.Enabled=plus.Enabled=save.Enabled=remove.Enabled=a!=null;
+    kind.Enabled=a!=null;kind.Text=a==null?"":OrgType(a);
+    org.Text=a==null?"":a[1];inn.Text=a==null?"":a[0];table.Rows.Clear();
+    if(a!=null)for(int i=2;i<a.Length;i+=3)table.Rows.Add(a[i],a[i+1],a[i+2]);
+    notice.Text=a==null?"Chap tomondan tashkilotni tanlang.":shared?"Saqlangan ma’lumotlar barcha foydalanuvchilarga yuboriladi.":"Bu Excel ro‘yxatidagi tahrirlar faqat shu kompyuterda saqlanadi.";
+   };
+   var found=new List<string[]>();bool busy=false;
+   Action refresh=()=>{
+    busy=true;results.BeginUpdate();results.Items.Clear();found=SearchEditor(query.Text).ToList();
+    foreach(var a in found)results.Items.Add(a[0]+"   "+a[1]+"   "+a[2]);
+    results.EndUpdate();busy=false;info.Text="Topildi   "+found.Count;
+   };
+   query.TextChanged+=delegate{if(current!=null&&clean())show(null);refresh();};
+   results.SelectedIndexChanged+=delegate{
+    if(busy||results.SelectedIndex<0)return;
+    var target=found[results.SelectedIndex];
+    if(leave())show(target);
+    else{busy=true;results.SelectedIndex=found.IndexOf(current);busy=false;}
+   };
+   EventHandler addUser=delegate{
+    table.EndEdit();int i=table.Rows.Add("","","");
+    table.CurrentCell=table[0,i];table.BeginEdit(true);
+   };
+   plus.Click+=addUser;
+   create.Click+=delegate{
+    if(!leave())return;
+    results.ClearSelected();show(new[]{"","","","",""});remove.Enabled=false;
+    org.Focus();
+   };
+   EventHandler commit=async delegate{
+    var v=collect();
+    if(Norm(v[1])==""){MessageBox.Show(d,"Tashkilot nomini kiriting.");return;}
+    if(v[0]!=current[0]&&v[0]!=""&&!Regex.IsMatch(v[0],@"^[0-9]{9}$")){MessageBox.Show(d,"INN 9 ta raqamdan iborat bo‘lishi kerak.");return;}
+    try{
+     if(!clean())SaveRecord(current,v,kind.Text.Trim());
+     else v=current;
+     show(v);refresh();busy=true;results.SelectedIndex=found.IndexOf(v);busy=false;
+     notice.Text="Shu kompyuterda saqlandi. Excel fayli o‘zgarmadi.";
+     if(shared&&!testing&&Pending()){
+      notice.Text="Saqlandi. Yuborilmoqda…";notice.Refresh();
+      d.Enabled=false;try{notice.Text=(await Push())?"Saqlandi. GitHub orqali tarqatish navbatida.":"Ziddiyat bor. «Ma’lumotlarni yangilash»ni bosing.";}
+      catch(Exception){notice.Text="Saqlandi. Yuborish uchun «Ma’lumotlarni yangilash»ni bosing.";}
+      finally{d.Enabled=true;RefreshSync();CheckData();}
+     }
+    }catch(Exception ex){MessageBox.Show(d,"Saqlab bo‘lmadi. "+ex.Message);}
+   };
+   save.Click+=commit;
+   remove.Click+=delegate{
+    if(current==null)return;
+    string prompt=current[1]+"\nINN (STIR)  "+current[0]+"\n\nTashkilot va unga biriktirilgan barcha foydalanuvchilar shu kompyuterdagi ro‘yxatdan o‘chirilsinmi?\nExcel fayli o‘zgarmaydi.";
+    if(!clean())prompt+="\nSaqlanmagan o‘zgarishlar ham yo‘qoladi.";
+    if(MessageBox.Show(d,prompt,"Tashkilotni o‘chirish",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+    try{
+     SaveRecord(current,null);
+     show(null);refresh();notice.Text="Tashkilot o‘chirildi.";
+    }catch(Exception ex){MessageBox.Show(d,"O‘chirib bo‘lmadi. "+ex.Message);}
+   };
+   if(editorTest){
+    query.Text="123456789";results.SelectedIndex=0;
+    kind.SelectedItem="Tashkilot";
+    addUser(null,EventArgs.Empty);table.EndEdit();
+    int last=table.Rows.Count-1;
+    table[0,last].Value="Uchinchi ism";table[1,last].Value="909999999";table[2,last].Value="Menejer";
+    commit(null,EventArgs.Empty);return;
+   }
+   d.FormClosing+=(o,args)=>{if(!leave())args.Cancel=true;};
+   show(null);
+   if(matches.Count>0){
+    var active=matches[activeIndex];query.Text=active[0]!=""?active[0]:active[1];
+    results.SelectedIndex=found.IndexOf(active);
+   }
+   d.Shown+=delegate{query.Focus();query.SelectAll();};
+   StyleWindow(d);d.ShowDialog(this);
+  }
+ }
+
+ void SaveRecord(string[] old,string[] values,string kind=null){
+  var nextTypes=new Dictionary<string,string>(types);
+  if(values!=null&&kind!=null)nextTypes[TypeKey(values)]=kind;
+  var indices=new HashSet<int>(changed);
+  var updated=new List<string[]>(data);
+  var links=new XElement(syncState);
+  if(old[1]==""){
+   if(data.Any(a=>a!=null&&(values[0]!=""?a[0]==values[0]:Norm(a[1])==Norm(values[1]))))throw new Exception("Tashkilot ro‘yxatda mavjud.");
+   indices.Add(updated.Count);
+   QueueRow(links,updated.Count,values);
+   updated.Add(values);
+  }else for(int i=0;i<data.Count;i++)if(data[i]!=null&&data[i].SequenceEqual(old)){
+   updated[i]=values;indices.Add(i);QueueRow(links,i,values);
+  }
+  Persist(updated,indices,nextTypes,links);
+  AfterSave(old,values);
+ }
+ void Persist(List<string[]> updated,HashSet<int> indices,Dictionary<string,string> nextTypes,XElement links){
+  Directory.CreateDirectory(Path.GetDirectoryName(editsPath));
+  string temp=editsPath+"."+Guid.NewGuid()+".tmp";
+  // Keep deleted row indices so later edits still refer to the original Excel rows.
+  var root=new XElement("edits",indices.Select(i=>new XElement("row",new XAttribute("i",i),
+   updated[i]==null?(object)new XAttribute("deleted",true):updated[i].Select(v=>new XElement("v",v)))));
+  foreach(var pair in nextTypes)root.Add(new XElement("type",new XAttribute("key",pair.Key),pair.Value));
+  root.Add(new XElement(links));
+  try{
+   root.Save(temp);
+   if(File.Exists(editsPath))File.Replace(temp,editsPath,null);else File.Move(temp,editsPath);
+  }finally{if(File.Exists(temp))File.Delete(temp);}
+  changed=indices;data=updated;types=nextTypes;syncState=links;
+  RefreshSync();
+  RefreshTypes();
+ }
+ void AfterSave(string[] old,string[] values){
+  if(values!=null&&!MatchesType(values))typeFilter.SelectedIndex=OrgType(values)==""?1:typeFilter.FindStringExact(OrgType(values));
+  history.RemoveAll(a=>a.SequenceEqual(old)||(values!=null&&a.SequenceEqual(values)));
+  if(values==null){
+   Filter();SaveHistory();status.Text="Tashkilot o‘chirildi.";return;
+  }
+  history.Insert(0,values);
+  Filter();
+  if(!matches.Contains(values)){
+   foreach(var t in q)t.Clear();
+   if(Norm(values[0])!="")q[0].Text=values[0];else q[1].Text=values[1];
+  }
+  GoTo(matches.FindIndex(a=>a.SequenceEqual(values)));
+  status.Text="O‘zgarishlar saqlandi.";SaveHistory();
+ }
+ void Filter(){
+  string inn=Norm(q[0].Text),name=Norm(q[2].Text);
+  var words=Regex.Split(q[1].Text,@"\s+").Select(Norm).ToArray();
+    viewed.Stop();browsing=false;matches.Clear();
+  var unique=new HashSet<string>();
+  {
+   foreach(var a in data){
+    if(a==null)continue;
+    if(!MatchesType(a)||!Norm(a[0]).Contains(inn)||FindUser(a,name)<0||!words.All(Norm(a[1]).Contains))continue;
+    var item=a;
+    if(unique.Add(String.Join("\t",item)))matches.Add(item);
+   }
+  }
+  RenderCards(0);
+ }
+ public bool PreFilterMessage(ref Message m){
+  if(m.Msg!=0x20A||ActiveForm!=this||mode.DroppedDown||typeFilter.DroppedDown||!board.RectangleToScreen(board.ClientRectangle).Contains(Cursor.Position))return false;
+  int delta=(short)(m.WParam.ToInt64()>>16);
+  if(!scroll.Visible)return false;
+  scroll.Value=Math.Max(0,Math.Min(Limit,scroll.Value-delta*scroll.SmallChange/40));
+  return true;
+ }
+ void ReadHistory(){
+  try{
+   if(File.Exists(pathHistory))history=XElement.Load(pathHistory).Elements("item").Select(x=>x.Elements("v").Select(v=>v.Value).ToArray()).Select(Upgrade).Where(a=>a.Length>=5&&(a.Length-2)%3==0).ToList();
+  }catch{status.Text="Tarixni o‘qib bo‘lmadi.";}
+ }
+ void SaveHistory(){
+  try{
+   Directory.CreateDirectory(Path.GetDirectoryName(pathHistory));
+   new XElement("history",history.Select(a=>new XElement("item",a.Select(v=>new XElement("v",v))))).Save(pathHistory);
+  }catch{status.Text="Tarix saqlanmadi.";}
+ }
+ void Remember(bool clicked=false){
+  viewed.Stop();
+  if(browsing||matches.Count<=activeIndex||(!clicked&&q.All(t=>t.Text.Trim()=="")))return;
+  var item=matches[activeIndex];
+  if(history.Count>0&&history[0].SequenceEqual(item))return;
+  history.RemoveAll(a=>a.SequenceEqual(item));history.Insert(0,item);SaveHistory();
+ }
+ void ToggleHistory(){
+  if(!browsing){Remember();savedIndex=scroll.Value;savedPage=activeIndex;}
+  browsing=!browsing;
+  RenderCards(browsing?0:savedIndex);
+  if(!browsing&&savedPage<pages.Count)SelectPage(savedPage);
+ }
+ void RenderCards(int position=-1){
+  if(position<0)position=scroll.Value;
+  viewed.Stop();
+  var items=browsing?history:matches;
+  historyButton.Text=browsing?"Qidiruvga qaytish":"Tarix";
+  edit.Visible=!browsing;
+  erase.Visible=browsing&&history.Count>0;
+  pages.Clear();
+  int offset=0;
+  status.Text=items.Count>0?"Nusxa olish uchun qiymatni bosing.":"";
+  for(int index=0;index<items.Count;index++){
+   var a=items[index];
+   string name=ConvertName(a[1]);
+   int w=board.Width-6,gap=10;
+   int phone=(w-4*gap)*28/100,role=(w-4*gap)*31/100;
+   int person=w-4*gap-phone-role;
+   int orgWidth=w-3*gap-phone;
+   int top=Math.Max(82,Math.Max(Measure(name,titleFont,orgWidth),Measure(a[0],titleFont,phone))+54);
+   var card=new Page{Top=offset};
+   Color pale=dark?Color.FromArgb(28,62,68):Color.FromArgb(224,241,242);
+   string kind=OrgType(a);
+   Tile(card,(index+1)+". Tashkilot nomi"+(kind==""?"":"   •   "+kind),name,gap,gap,orgWidth,top,navy,true);
+   Tile(card,"INN (STIR)",a[0],orgWidth+2*gap,gap,phone,top,navy,true);
+   int y=top+2*gap;
+   for(int u=2,row=0;u<a.Length;u+=3,row++){
+    int height=54+Math.Max(Measure(a[u],valueFont,person),
+     Math.Max(Measure(a[u+1],valueFont,phone),Measure(a[u+2],valueFont,role)));
+    Color outer=row%2==0?surface:pale;
+    Color center=row%2==0?pale:surface;
+    Tile(card,(row+1)+". Foydalanuvchi nomi",a[u],gap,y,person,height,outer,false);
+    Tile(card,"Telefon raqami",a[u+1],person+2*gap,y,phone,height,center,false);
+    Tile(card,"Lavozimi yoki vazifasi",a[u+2],person+phone+3*gap,y,role,height,outer,false);
+    y+=height+gap;
+   }
+   card.Height=y;
+   pages.Add(card);offset+=y+18;
+  }
+  scroll.Maximum=Math.Max(0,offset-15);
+  scroll.LargeChange=Math.Max(1,board.Height);
+  scroll.SmallChange=32;
+  scroll.Visible=Limit>0;
+  scroll.Value=Math.Min(position,Limit);
+  Scrolled();
+ }
+ int Measure(string value,Font font,int width){
+  return TextRenderer.MeasureText(value==""?"—":value,font,new Size(width-54,10000),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
+ }
+ class DocumentPanel:Panel{public DocumentPanel(){DoubleBuffered=true;}}
+ class Cell{
+  public Rectangle Bounds;
+  public string Key,Value;
+  public Color Background;
+  public bool Header;
+ }
+ class Page{
+  public int Top,Height;
+  public List<Cell> Cells=new List<Cell>();
+ }
+ List<Page> pages=new List<Page>();
+ int activeIndex;
+ int Limit{get{return Math.Max(0,scroll.Maximum-scroll.LargeChange+1);}}
+ void GoTo(int i){
+  if(i<0||i>=pages.Count)return;
+  scroll.Value=Math.Min(Limit,pages[i].Top);
+  SelectPage(i);
+ }
+ void SelectPage(int index){
+  viewed.Stop();activeIndex=index;
+  count.Text=pages.Count==0?(browsing?"Tarix bo‘sh":"Tashkilot topilmadi"):
+   (browsing?"Tarix   ":"Natija   ")+(index+1)+" / "+pages.Count;
+  if(!browsing&&pages.Count>0&&q.Any(t=>t.Text.Trim()!=""))viewed.Start();
+  board.Invalidate();
+ }
+ void Scrolled(){
+  int index=pages.FindLastIndex(p=>p.Top<=scroll.Value+Math.Min(80,board.Height/3));
+  if(scroll.Value==Limit&&Limit>0)index=pages.Count-1;
+  SelectPage(Math.Max(0,index));
+ }
+ void DrawPages(object sender,PaintEventArgs e){
+  for(int i=0;i<pages.Count;i++){
+   var page=pages[i];int y=page.Top-scroll.Value;
+   if(y>=board.Height)break;
+   if(y+page.Height<=0)continue;
+   var g=e.Graphics;
+   g.FillRectangle(dark?Brushes.Black:Brushes.LightGray,4,y+4,board.Width-6,page.Height);
+   using(var bg=new SolidBrush(dark?Color.FromArgb(49,64,82):Color.FromArgb(211,225,233)))g.FillRectangle(bg,0,y,board.Width-6,page.Height);
+   foreach(var cell in page.Cells){
+    var r=cell.Bounds;r.Offset(0,y);
+    if(r.Bottom<0||r.Top>=board.Height)continue;
+    using(var brush=new SolidBrush(cell.Background))g.FillRectangle(brush,r);
+    var flags=TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl;
+    TextRenderer.DrawText(g,cell.Key,keyFont,new Rectangle(r.X+22,r.Y+10,r.Width-44,26),
+     cell.Header?Color.AliceBlue:accent,TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine);
+    TextRenderer.DrawText(g,cell.Value==""?"—":cell.Value,cell.Header?titleFont:valueFont,
+     new Rectangle(r.X+22,r.Y+38,r.Width-44,r.Height-46),cell.Header?Color.White:ink,flags);
+   }
+   if(i==activeIndex)using(var pen=new Pen(teal,2))g.DrawRectangle(pen,1,y+1,board.Width-8,page.Height-2);
+  }
+ }
+ Cell Hit(Point p,out int index){
+  int y=p.Y+scroll.Value;
+  index=pages.FindLastIndex(page=>page.Top<=y);
+  if(index<0)return null;
+  var current=pages[index];
+  return current.Cells.FirstOrDefault(c=>c.Bounds.Contains(p.X,y-current.Top));
+ }
+ void ClickPage(object sender,MouseEventArgs e){
+  if(e.Button!=MouseButtons.Left)return;
+  int i;var cell=Hit(e.Location,out i);
+  if(i<0||e.Y+scroll.Value>=pages[i].Top+pages[i].Height)return;
+  SelectPage(i);Remember(true);
+  if(cell==null||cell.Value=="")return;
+  try{Clipboard.SetText(cell.Value);status.Text="Nusxalandi ✓";}
+  catch{status.Text="Nusxa olinmadi. Qayta bosing.";}
+ }
+ void Tile(Page card,string key,string value,int x,int y,int w,int h,Color bg,bool head){
+  card.Cells.Add(new Cell{Key=key,Value=value,Bounds=new Rectangle(x,y,w,h),Background=bg,Header=head});
+ }
+ const string UpdateSite="https://f95023c31890.netlify.app/";
+ static string Digest(byte[] bytes){
+  using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","");
+ }
+ static Version Verify(string[] manifest){
+  if(manifest.Length!=4)throw new InvalidDataException();
+  using(var rsa=new RSACryptoServiceProvider()){
+   rsa.PersistKeyInCsp=false;
+   rsa.FromXmlString(Release.PublicKey);
+   if(!rsa.VerifyData(Encoding.UTF8.GetBytes(String.Join("|",manifest.Take(3))),"SHA256",Convert.FromBase64String(manifest[3])))
+    throw new InvalidDataException("Versiya imzosi noto‘g‘ri.");
+  }
+  return Version.Parse(manifest[0]);
+ }
+ static byte[] Unpack(string[] manifest,byte[] package){
+  Verify(manifest);
+  if(Digest(package)!=manifest[1])throw new InvalidDataException("Paket tekshiruvdan o‘tmadi.");
+  using(var aes=Aes.Create()){
+   aes.Key=Convert.FromBase64String(Release.Key);
+   aes.IV=package.Take(16).ToArray();
+   using(var decrypt=aes.CreateDecryptor()){
+    byte[] result=decrypt.TransformFinalBlock(package,16,package.Length-16);
+    if(Digest(result)!=manifest[2])throw new InvalidDataException("Dastur tekshiruvdan o‘tmadi.");
+    return result;
+   }
+  }
+ }
+ // Keep the native caption, resize frame and Windows snap controls.
+ [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+ static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
+ protected override void OnHandleCreated(EventArgs e){
+  base.OnHandleCreated(e);
+  int black=0,white=0xffffff;
+  DwmSetWindowAttribute(Handle,35,ref black,4);
+  DwmSetWindowAttribute(Handle,36,ref white,4);
+ }
+ class CaptionHost:Form{
+  protected override bool ShowWithoutActivation{get{return true;}}
+  protected override CreateParams CreateParams{
+   get{var p=base.CreateParams;p.ExStyle|=0x08000080;return p;}
+  }
+ }
+ readonly CaptionHost captionHost=new CaptionHost{FormBorderStyle=FormBorderStyle.None,
+  ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,BackColor=Color.Black,ClientSize=new Size(130,26)};
+ bool updateAvailable;
+ static bool testing;
+ void SetUpdate(bool available){
+  updateAvailable=available;
+  updateButton.Visible=available;
+  PositionUpdate();
+ }
+ bool positioning;
+ void PositionUpdate(){
+  if(positioning)return;
+  positioning=true;
+  try{PlaceCaption();}finally{positioning=false;}
+ }
+ void PlaceCaption(){
+  if(captionHost.IsDisposed||IsDisposed||Disposing)return;
+  if((!updateAvailable&&!syncAvailable)||!Visible||WindowState==FormWindowState.Minimized){
+   captionHost.Hide();return;
+  }
+  var origin=PointToScreen(Point.Empty);
+  int height=26;
+  int margin=Math.Max(150,3*SystemInformation.CaptionButtonSize.Width+12);
+  updateButton.Left=syncAvailable?224:0;
+  int width=updateAvailable?updateButton.Left+130:218;
+  captionHost.Bounds=new Rectangle(origin.X+ClientSize.Width-margin-width,origin.Y-height-3,width,height);
+  if(!captionHost.Visible)captionHost.Show(this);
+ }
+ Button updateButton;
+ Timer updateTimer=new Timer{Interval=15*60*1000};
+ bool checking;
+ void RoundButton(Button updateButton){
+  using(var path=new System.Drawing.Drawing2D.GraphicsPath()){
+   int w=updateButton.Width,h=updateButton.Height,d=Math.Min(24,h);
+   path.AddArc(0,0,d,d,180,90);path.AddArc(w-d,0,d,d,270,90);
+   path.AddArc(w-d,h-d,d,d,0,90);path.AddArc(0,h-d,d,d,90,90);
+   path.CloseFigure();updateButton.Region=new Region(path);
+  }
+ }
+ static bool IsNewer(Version version){return version>Version.Parse(Release.Number);}
+ async void CheckRelease(){
+  if(checking||!updateButton.Enabled)return;
+  checking=true;
+  try{
+   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+   using(var client=new WebClient()){
+    string text=await client.DownloadStringTaskAsync(UpdateSite+"release.txt?t="+DateTime.UtcNow.Ticks);
+    if(!IsDisposed&&updateButton.Enabled)SetUpdate(IsNewer(Verify(text.Trim().Split('|'))));
+   }
+  }catch(Exception){if(!IsDisposed&&updateButton.Enabled)SetUpdate(false);}
+  finally{checking=false;}
+ }
+ async void UpdateApp(object sender,EventArgs args){
+  var button=(Button)sender;
+  button.Enabled=false;button.Text="Tekshiruv…";
+  try{
+   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+   using(var client=new WebClient()){
+    string[] manifest=(await client.DownloadStringTaskAsync(UpdateSite+"release.txt?t="+DateTime.UtcNow.Ticks)).Trim().Split('|');
+    Version latest=Verify(manifest);
+    if(IsDisposed)return;
+    if(!IsNewer(latest)){
+     SetUpdate(false);return;
+    }
+    if(MessageBox.Show(this,"Yangi versiya "+latest+" o‘rnatilsinmi? Dastur qayta ochiladi.","Yangilash",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+    button.Text="Yuklanmoqda…";
+    byte[] binary=Unpack(manifest,await client.DownloadDataTaskAsync(UpdateSite+"package.bin?v="+latest));
+    if(IsDisposed)return;
+    string path=Application.ExecutablePath,backup=path+".old",temp=path+"."+Guid.NewGuid()+".tmp";
+    try{
+     File.WriteAllBytes(temp,binary);
+     if(Digest(File.ReadAllBytes(temp))!=manifest[2])throw new InvalidDataException();
+     if(File.Exists(backup))File.Delete(backup);
+     File.Move(path,backup);
+     try{
+      File.Move(temp,path);
+      System.Diagnostics.Process.Start(path);
+     }catch{
+      if(File.Exists(path))File.Move(path,temp);
+      File.Move(backup,path);throw;
+     }
+    }finally{if(File.Exists(temp))File.Delete(temp);}
+    Close();
+   }
+  }catch(Exception ex){
+   if(!IsDisposed)MessageBox.Show(this,"Yangilab bo‘lmadi. Internet va papkaga yozish ruxsatini tekshiring.\n"+ex.Message,"Yangilash");
+  }finally{if(!IsDisposed){button.Text="Yangilash";button.Enabled=true;}}
+ }
+ [STAThread] static int Main(string[] args){
+  if(args.Contains("/verify-package")){
+   try{return Unpack(File.ReadAllText("public/release.txt").Trim().Split('|'),File.ReadAllBytes("public/package.bin")).SequenceEqual(File.ReadAllBytes(Application.ExecutablePath))?0:1;}
+   catch{return 2;}
+  }
+  bool test=args.Contains("/test");
+  testing=test; if(test)Application.ThreadException+=delegate(object o,System.Threading.ThreadExceptionEventArgs a){File.WriteAllText("traceerr.txt",a.Exception.ToString());Environment.Exit(4);};
+  try{
+   Application.EnableVisualStyles();
+   if(test)pathHistory=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".xml");
+   using(var f=new App()){
+    if(!test){Application.Run(f);return 0;}
+    bool ok=f.pages.Count>400;
+    f.ChooseTheme(true);
+    f.typeFilter.SelectedItem="Mahalla";f.Filter();
+    ok &= f.matches.Count>0&&f.matches.All(a=>f.OrgType(a)=="Mahalla");
+    f.q[0].Text="202942159";ok &= f.matches.Count==1;
+    f.typeFilter.SelectedItem="MTT";f.Filter();ok &= f.matches.Count==0;
+    f.ClearFields();ok &= f.typeFilter.SelectedIndex==0&&f.pages.Count>400;
+    using(var window=new App()){
+     ok &= window.dark&&window.q[0].ForeColor==Color.WhiteSmoke;
+     window.ChooseTheme(false);
+     window.ShowInTaskbar=false;window.StartPosition=FormStartPosition.Manual;
+     window.Location=new Point(-8000,-8000);window.Show();
+     ok &= !window.captionHost.Visible;
+     window.remoteChanges=true;window.RefreshSync();
+     ok &= window.syncButton.Visible&&!window.updateButton.Visible;
+     window.SetUpdate(true);
+     ok &= window.captionHost.Visible&&window.updateButton.Visible&&window.captionHost.Bottom<=window.PointToScreen(Point.Empty).Y;
+     int previous=window.captionHost.Left;
+     window.Left+=50;
+     ok &= window.captionHost.Left==previous+50;
+     window.SetUpdate(false);
+     ok &= window.syncButton.Visible&&!window.updateButton.Visible;
+     window.remoteChanges=false;window.RefreshSync();
+     ok &= !window.captionHost.Visible;
+     window.SetUpdate(true);
+     ok &= window.updateButton.Left==0&&window.captionHost.Width==130&&!window.syncButton.Visible;
+     window.Close();
+    }
+    ok &= !IsNewer(Version.Parse(Release.Number))&&!IsNewer(new Version(0,0))&&IsNewer(new Version(9999,0));
+    ok &= f.updateButton.Parent.BackColor==Color.Black&&!f.updateButton.Region.IsVisible(0,0)&&f.updateButton.Region.IsVisible(60,18);
+    using(var bitmap=new Bitmap(f.board.Width,f.board.Height))
+    using(var graphics=Graphics.FromImage(bitmap)){
+     int second=f.pages[1].Top;
+     f.scroll.Value=second-52;
+     f.DrawPages(f.board,new PaintEventArgs(graphics,f.board.ClientRectangle));
+     int hit;
+     ok &= f.Hit(new Point(40,80),out hit)!=null&&hit==1;
+     f.scroll.Value=f.Limit;
+     ok &= f.activeIndex==f.pages.Count-1;
+     f.DrawPages(f.board,new PaintEventArgs(graphics,f.board.ClientRectangle));
+    }
+    ok &= f.data.Count(a=>a.Contains("Buxgalter")&&a[3]!="")==2;
+    ok &= new[]{"Mahalla","MTT","Maktab","Oilaviy poliklinika"}.All(t=>f.data.Any(a=>f.OrgType(a)==t));
+    var mahalla=f.data.Where(a=>a[4]=="MFY raisi").ToList();
+    ok &= mahalla.Count==40 && mahalla.Count(a=>a[3]!="")==38;
+    ok &= mahalla.All(a=>f.data.Count(b=>b[0]==a[0])==1 && a[1]!="" && a[2]!="");
+    f.q[0].Text="310610708";
+    int total=f.matches.Count;
+    ok &= total==2 && f.pages.Count==2 && f.pages[0].Cells.Count==5;
+    f.Remember();f.GoTo(1);f.Remember();f.ToggleHistory();
+    ok &= f.history.Count==2&&f.history[0].SequenceEqual(f.matches[1]);
+    f.ToggleHistory();ok &= f.pages.Count==2&&f.activeIndex==1;
+    f.ClearFields();ok &= f.pages.Count>400;
+    f.q[1].Text="urganch";int many=f.matches.Count;
+    f.scroll.Value=f.Limit;ok &= many>8 && f.activeIndex==many-1;
+    f.ClearFields();f.q[2].Text="отабаева";ok &= f.matches.Count==1;
+    using(var other=new App()){other.ToggleHistory();ok &= !other.dark&&other.history.Count==3&&other.pages.Count==3;}
+    f.ClearFields();f.q[0].Text="310610708";
+    var v=new[]{"123456789","Sinov & tashkilot","Sinovchi","+998 90 000 00 00","Direktor","Ikkinchi ism","998901234567","Hisobchi"};
+    f.SaveRecord(f.matches[0],v,"Sinov turi");
+    var v2=(string[])v.Clone();v2[2]="Yangi ism";
+    f.SaveRecord(f.matches[0],v2);
+    using(var again=new App()){
+     again.q[2].Text="Yangi ism";
+     ok &= again.OrgType(again.matches.Single())=="Sinov turi";
+     again.typeFilter.SelectedItem="Sinov turi";again.Filter();
+     ok &= again.typeFilter.SelectedIndex>1&&again.matches.Count==1;
+     ok &= again.matches.Count==1&&again.matches[0].SequenceEqual(v2)&&again.history[0].SequenceEqual(v2);
+     again.ClearFields();again.q[2].Text="Ikkinchi ism";
+     ok &= again.SearchEditor("123456789 Ikkinchi").Single()[7]=="Hisobchi"&&again.pages[0].Cells.Count==8;
+     ok &= Upgrade(new[]{"1","a","b","c"}).Length==5;
+     again.ClearFields();again.q[0].Text="310610708";ok &= again.matches.Count==1;
+    }
+    f.ClearFields();f.editorTest=true;f.EditRecord(null,EventArgs.Empty);
+    using(var check=new App()){
+     check.q[2].Text="Uchinchi ism";
+     ok &= check.OrgType(check.matches.Single())=="Tashkilot";
+     ok &= check.pages[0].Cells.Count==11&&check.matches.Single()[10]=="Menejer"&&check.matches.Single()[7]=="Hisobchi";
+     check.SaveRecord(check.matches.Single(),null);
+     ok &= check.matches.Count==0&&!check.history.Any(a=>a[0]=="123456789");
+     check.SaveRecord(check.SearchEditor("202942159").Single(),null);
+    }
+    using(var reload=new App()){
+     reload.q[2].Text="Uchinchi ism";
+     ok &= reload.matches.Count==0&&!reload.SearchEditor("123456789").Any()&&!reload.SearchEditor("202942159").Any();
+     ok &= reload.SearchEditor("310610708").Count()==1;
+    }
+    using(var sender=new App()){
+     var sample=new[]{"999999987","Sinov tashkiloti","Sinovchi","123","Sinov"};
+     sender.SaveRecord(new[]{"","","","",""},sample,"MTT");
+     ok &= sender.Pending();
+     var link=sender.syncState.Elements().Last();
+     string id=(string)link.Attribute("id"),rev=(string)link.Attribute("pending");
+     string wire=id+"|"+rev+"|"+Pack(id,rev,sample,"MTT");
+     using(var persisted=new App()){
+      ok &= persisted.Pending()&&persisted.SearchEditor("999999987").Count()==1;
+     }
+     string orig=pathHistory;
+     pathHistory=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".xml");
+     using(var client=new App()){
+      ok &= client.HasUpdates(id+"|"+rev);
+      ok &= client.Merge(wire,p=>DialogResult.Cancel)==1&&client.Merge(wire,p=>DialogResult.Cancel)==0;
+      ok &= !client.HasUpdates(id+"|"+rev)&&!client.syncAvailable;
+      var row=client.SearchEditor("999999987").Single();
+      ok &= client.OrgType(row)=="MTT"&&row.SequenceEqual(sample);
+      client.SaveRecord(row,new[]{row[0],"Local","A","",""},"MTT");
+      ok &= client.syncAvailable;
+      string rev2=NewId(),other=id+"|"+rev2+"|"+Pack(id,rev2,sample,"Maktab");
+      ok &= client.Merge(other,p=>DialogResult.Cancel)==0&&client.Pending();
+      ok &= client.Merge(other,p=>DialogResult.Yes)==1&&!client.Pending();
+      File.Delete(client.editsPath);
+     }
+     if(File.Exists(pathHistory))File.Delete(pathHistory);
+     pathHistory=orig;
+    }
+    File.Delete(f.editsPath);
+    File.Delete(pathHistory);
+    File.Delete(ThemePath);
+    File.WriteAllText("test.txt","INN "+total+" keyword "+many+" passed "+ok);
+    return ok?0:1;
+   }
+  }catch(Exception ex){if(test)File.WriteAllText("test.txt",ex.ToString());else MessageBox.Show(ex.Message);return 2;}
+ }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

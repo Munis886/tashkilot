@@ -1,0 +1,13 @@
+private/
+*.exe
+*.xlsx
+*.xls
+*.xml
+Yuklab-olish-kaliti.txt
+.env*
+.netlify/
+node_modules/
+public/package.bin
+public/release.txt
+sync-site/bundle/
+test.txt

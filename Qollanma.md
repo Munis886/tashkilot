@@ -1,0 +1,35 @@
+﻿# Tashkilotlar Plus
+
+Sayt https://f95023c31890.netlify.app/
+
+Foydalanuvchiga sayt havolasini va Yuklab-olish-kaliti.txt ichidagi kalitni alohida, shaxsiy kanal orqali bering. Birinchi yuklashdan so‘ng Windows dasturini foydalanuvchi yozish huquqiga ega papkada saqlang. Yangilash uchun boshqa ochiq nusxalarni yoping.
+
+## Umumiy ro‘yxat
+
+1.1.0 versiyasidan boshlab asosiy ro‘yxatdagi yangi va tahrirlangan yozuvlar “Saqlash” bosilganda shifrlanib Netlify Blobs xizmatiga yuboriladi. Siz bergan dastur nusxasi umumiy ro‘yxatni o‘qish va o‘zgartirish huquqini beradi. Kalitni va dasturni faqat ishonchli kishilarga bering.
+
+Tahrirlash oynasida “Yangi tashkilot” orqali yozuv qo‘shiladi. Dastur asosiy ro‘yxatdagi o‘zgarishlarni ochilganda va har daqiqada tekshiradi. Sariq “Ma’lumotlarni yangilash” tugmasi faqat olinmagan yoki yuborilmagan tahrirlar bo‘lganda ko‘rinadi. Internet qaytgach shu tugmani bosing. Almashuv tugagach tugma yashirinadi. 1.1.0 dan oldingi tahrirlar avtomatik yuborilmaydi.
+
+Bir yozuv ikki joyda tahrirlansa, dastur ikkala nusxani ko‘rsatadi. “Ha” umumiy nusxani qabul qiladi. “Yo‘q” mahalliy nusxani yuboradi. “Bekor qilish” tanlovni keyinga qoldiradi.
+
+O‘chirish faqat shu kompyuterga tegishli. Alohida ochilgan Excel fayllari, tarix va rang rejimi almashilmaydi. Sinxronlashga qaytish uchun “Asosiy ro‘yxat”ni bosing.
+
+## Yangi versiyani chiqarish
+
+App.cs o‘zgartirilgach, shu papkada PowerShell orqali quyidagi buyruqni bajaring. Har safar oldingisidan kattaroq versiya raqamini tanlang.
+
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -Version 1.2.1 -Publish
+
+Buyruq dasturni yig‘adi, sinaydi, shifrlaydi, imzolaydi va GitHub main orqali Netlify saytiga yuboradi. Faqat mahalliy sinov uchun -Publish qismini olib tashlang. Dasturda “Yangilash” tugmasi bosilganda yangi versiya taklif etiladi.
+
+private/sign.xml imzolash kaliti va Yuklab-olish-kaliti.txt faylini xavfsiz joyda zaxiralang. Ularni o‘zgartirish eski nusxalarning yangilanishiga xalaqit beradi. private papkasini, Asos.xlsx, mahalla.xml, dastur EXE faylini va butun loyiha papkasini ochiq saytga yuklamang. Asos.xlsx fayli o‘zgarsa mahalliy tahrirlar boshqa faylga bog‘lanadi. Asosiy bazani almashtirishdan oldin tahrirlarni ko‘chirish zarur.
+
+
+
+## 1.2.0 va keyingi versiyalar
+
+1.2.0 yangi imzo va yuklash kalitlarini ishlatadi. Eski nusxalar uchun saytdan bir marta qayta yuklash kerak. Yangi kalitni alohida shaxsiy kanal orqali bering.
+
+Yozuvlar navbatga tushadi. GitHub Actions har besh daqiqaga rejalashtirilgan, ammo kechikishi mumkin. U shifrlangan paketni tashkilot-sync tarmog‘iga joylaydi. Netlify ushbu paketni GitHub’dan qayta olib tekshirgach tahrirlarni tarqatadi. Ilova yangiliklarni har daqiqada tekshiradi.
+
+Nashr uchun faqat Publish.ps1 dagi fayllardan foydalaning. Mahalliy papkani to‘liq GitHub’ga yubormang. Maxfiy fayllarni .gitignore bilan himoyalash oldin yuklangan fayllarni tarixdan olib tashlamaydi.

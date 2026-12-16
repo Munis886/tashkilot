@@ -1,0 +1,6 @@
+[build]
+  publish = "public"
+  functions = "sync-site/bundle"
+  command = "node --check sync-site/bundle/records.mjs"
+[functions]
+  node_bundler = "esbuild"

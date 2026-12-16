@@ -1,0 +1,37 @@
+name: Sync encrypted directory
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: directory-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Receive sealed batch
+        id: batch
+        run: |
+          curl -fsS --retry 3 'https://f95023c31890.netlify.app/.netlify/functions/records?relay=1' -o "$RUNNER_TEMP/records.enc"
+          if test -s "$RUNNER_TEMP/records.enc"; then
+            grep -Eq '^[A-Za-z0-9+/]+={0,2}$' "$RUNNER_TEMP/records.enc"
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.batch.outputs.ready == 'true'
+        with:
+          ref: tashkilot-sync
+      - name: Save encrypted batch and confirm delivery
+        if: steps.batch.outputs.ready == 'true'
+        run: |
+          cp "$RUNNER_TEMP/records.enc" records.enc
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- records.enc
+          git commit -m 'Encrypted directory update [skip ci]'
+          git push origin HEAD:tashkilot-sync
+          curl -fsS --retry 4 --retry-all-errors -X POST --data-binary "$(git rev-parse HEAD)" 'https://f95023c31890.netlify.app/.netlify/functions/records?relay=1'

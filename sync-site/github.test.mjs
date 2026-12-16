@@ -1,0 +1,21 @@
+﻿import {relay,seal,open} from './github.mjs';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+let data={directory:{live:{},queue:{b1:'encrypted record'}}};
+const db={get:async k=>structuredClone(data[k]),getWithMetadata:async k=>({data:structuredClone(data[k]),etag:'1'}),set:async(k,v)=>{
+ data[k]=k==='directory'?JSON.parse(v):v;return {modified:true};
+}};
+const url='https://example.org';
+const get=()=>relay(db,new Request(url));
+const post=body=>relay(db,new Request(url,{method:'POST',body:'a'.repeat(40)}),async()=>new Response(body));
+const batch=await (await get()).text();
+assert(!batch.includes('encrypted record'));
+assert.equal((await post('broken')).status,400);
+assert(!data.directory.live.b1);
+data.directory.queue.b2='another';
+assert.equal(await (await post(batch)).text(),'published');
+assert.equal(data.directory.live.b1,'encrypted record');
+assert.equal(data.directory.queue.b2,'another');
+assert.equal(await (await post(batch)).text(),'idle');
+assert.throws(()=>open(randomBytes(32),batch));
+console.log("Encrypted transfer and concurrent save passed");

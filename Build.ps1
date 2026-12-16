@@ -1,0 +1,41 @@
+﻿param([Parameter(Mandatory=$true)][version]$Version,[switch]$Publish)
+$ErrorActionPreference='Stop'
+Set-Location $PSScriptRoot
+$site='https://f95023c31890.netlify.app/'
+if($Publish){
+ $current=(Invoke-RestMethod ($site+'release.txt') -ErrorAction Stop).Split('|')[0]
+ if($Version -le [version]$current){throw 'Increase the version number'}
+}
+$rsa=[Security.Cryptography.RSACryptoServiceProvider]::new()
+$rsa.PersistKeyInCsp=$false
+$rsa.FromXmlString((Get-Content private/sign.xml -Raw))
+$sha=[Security.Cryptography.SHA256]::Create()
+$key=$sha.ComputeHash([Text.Encoding]::UTF8.GetBytes((Get-Content Yuklab-olish-kaliti.txt -Raw).Trim()))
+$source='static class Release { public const string Number="'+$Version+'", PublicKey="'+$rsa.ToXmlString($false)+'", Key="'+[Convert]::ToBase64String($key)+'"; }'
+Set-Content private/Release.cs $source -Encoding ASCII
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /codepage:65001 /target:winexe /out:BuildCandidate.exe /resource:Asos.xlsx,data /resource:mahalla.xml,mahalla /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll App.cs Sync.cs private\Release.cs
+if($LASTEXITCODE){throw 'Build failed'}
+function Test-Program($arg){
+ $p=Start-Process .\BuildCandidate.exe -ArgumentList $arg -WindowStyle Hidden -Wait -PassThru
+ if($p.ExitCode){throw "Test failed $arg"}
+}
+Test-Program '/test'
+$bytes=[IO.File]::ReadAllBytes("$pwd\BuildCandidate.exe")
+$aes=[Security.Cryptography.Aes]::Create()
+$aes.Key=$key
+[byte[]]$packed=$aes.IV+$aes.CreateEncryptor().TransformFinalBlock($bytes,0,$bytes.Length)
+[IO.File]::WriteAllBytes("$pwd\public\package.bin",$packed)
+function Get-Digest($bytes){[BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','')}
+$msg="$Version|$(Get-Digest $packed)|$(Get-Digest $bytes)"
+$sig=$rsa.SignData([Text.Encoding]::UTF8.GetBytes($msg),'SHA256')
+[IO.File]::WriteAllText("$pwd\public\release.txt",$msg+'|'+[Convert]::ToBase64String($sig))
+Test-Program '/verify-package'
+[IO.File]::Replace("$pwd\BuildCandidate.exe","$pwd\Tashkilotlar-Plus.exe","$pwd\private\previous.exe")
+if($Publish){
+ & ./Publish.ps1
+}
+
+
+
+
+
