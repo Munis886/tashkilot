@@ -1,6 +1,6 @@
 [build]
   publish = "public"
   functions = "sync-site/bundle"
-  command = "node --check sync-site/bundle/records.mjs"
+  command = """node --check sync-site/bundle/records.mjs && node sync-site/github.test.mjs && node -e "require('fs').writeFileSync('public/deploy.txt', process.env.COMMIT_REF)" """
 [functions]
   node_bundler = "esbuild"

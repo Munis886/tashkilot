@@ -1,0 +1,5 @@
+public/package.bin binary
+public/release.txt -text
+public/index.html -text
+public/app.js -text
+sync-site/bundle/records.mjs -text
