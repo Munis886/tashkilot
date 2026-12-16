@@ -1,3 +1,4 @@
+param([switch]$SiteOnly)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 function Invoke-ReleaseGit {
@@ -30,9 +31,16 @@ $release=(Get-Content public/release.txt -Raw).Trim().Split('|')
 if ($release.Length -ne 4 -or $release[1] -ne (Get-FileHash public/package.bin).Hash -or $release[2] -ne (Get-FileHash Tashkilotlar-Plus.exe).Hash) {throw 'Release mismatch'}
 $check=Start-Process .\Tashkilotlar-Plus.exe -ArgumentList '/verify-package' -WindowStyle Hidden -Wait -PassThru
 if ($check.ExitCode) {throw 'Package verification failed'}
-Invoke-ReleaseGit add -f -- $files
+if ($SiteOnly) {
+    $siteFiles=@('.vscode/tasks.json','Publish.ps1','Deploy.ps1','Qollanma.md','public/index.html','public/app.js','public/_headers','netlify.toml')
+    if (Invoke-ReleaseGit diff --name-only HEAD -- public/package.bin public/release.txt) {throw 'Publish the new application package first'}
+    Invoke-ReleaseGit add -- $siteFiles
+} else {
+    Invoke-ReleaseGit add -f -- $files
+}
 if (Compare-Object ($files|Sort-Object) (Invoke-ReleaseGit ls-files|Sort-Object)) {throw 'Unexpected staged files'}
-Invoke-ReleaseGit commit -m "Publish Tashkilotlar Plus $($release[0]) through GitHub"
+$message=if($SiteOnly){'Update website and VS Code deployment tasks'}else{"Publish Tashkilotlar Plus $($release[0]) through GitHub"}
+Invoke-ReleaseGit commit -m $message
 Invoke-ReleaseGit push origin HEAD:main
 $sha=Invoke-ReleaseGit rev-parse HEAD
 Write-Host "GitHub main $sha"

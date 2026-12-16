@@ -36,6 +36,10 @@ Nashr uchun faqat Publish.ps1 dagi fayllardan foydalaning. Mahalliy papkani to�
 
 ## VS Code terminalidan nashr qilish
 
+Faqat sayt matni yoki ko‘rinishini yangilash uchun quyidagi buyruqni bajaring. Bu buyruq dastur versiyasini o‘zgartirmaydi.
+
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Publish.ps1 -SiteOnly
+
 Loyiha papkasida VS Code terminalini ochib quyidagi buyruqni bajaring.
 
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Deploy.ps1
