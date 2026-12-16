@@ -1,1 +1,2 @@
 ﻿1.4.0|Qo‘ng‘iroqcha orqali yangi bildirishnomalarni ko‘ring. / Ma’lumotlarni yangilagach, tashkilotni kim tahrirlagani va qaysi qiymatlar o‘zgargani ko‘rinadi. / Qizil belgi o‘qilmagan xabarlar sonini ko‘rsatadi. / Sarlavha ostidagi ortiqcha yozuv olib tashlandi.
+1.4.1|Tashkilot turi filtri pastki qatorga ko‘chirildi. / Telefon raqami maydonida to‘liq raqam yoki uning bir qismini kiriting. / Foydalanuvchi nomi va raqami birgalikda kiritilganda ikkalasi ham bir kishiga mos kelishi kerak.

@@ -96,7 +96,7 @@ partial class App:Form,IMessageFilter {
   if(name.EndsWith("maktabi")||name.EndsWith("maktab"))return "Maktab";
   return "";
  }
- TextBox[] q={new TextBox(),new TextBox(),new TextBox()};
+ TextBox[] q={new TextBox(),new TextBox(),new TextBox(),new TextBox()};
  Panel board=new DocumentPanel();
  List<string[]> matches=new List<string[]>();
  VScrollBar scroll=new VScrollBar{LargeChange=1,SmallChange=1};
@@ -225,14 +225,15 @@ partial class App:Form,IMessageFilter {
   ActionButton("Excel faylini ochish",600,26,170,OpenFile);
   ActionButton("Asosiy ro‘yxat",782,26,147,delegate{LoadData(null);});
   ActionButton("Sozlamalar",285,26,140,Settings);
-  int[] left={24,168,415}, widths={132,235,180};
-  Caption("Tashkilot turi",607,92,200,24);
-  typeFilter.SetBounds(607,119,200,30);
+  int[] left={24,168,415,607}, widths={132,235,180,200};
+  Caption("Tashkilot turi",491,162,111,32);
+  typeFilter.SetBounds(603,165,186,30);
+  typeFilter.DropDownWidth=260;
   typeFilter.Font=new Font("Segoe UI",11);
   typeFilter.SelectionChangeCommitted+=delegate{Filter();};
   Controls.Add(typeFilter);
-  for(int i=0;i<3;i++){
-   Caption(new[]{"INN (STIR)","Tashkilot nomi","Foydalanuvchi nomi"}[i],left[i],92,widths[i],24);
+  for(int i=0;i<q.Length;i++){
+   Caption(new[]{"INN (STIR)","Tashkilot nomi","Foydalanuvchi nomi","Telefon raqami"}[i],left[i],92,widths[i],24);
    q[i].SetBounds(left[i],119,widths[i],30);q[i].Font=new Font("Segoe UI",12);
    Controls.Add(q[i]);q[i].TextChanged+=delegate{Filter();};
   }
@@ -242,7 +243,7 @@ partial class App:Form,IMessageFilter {
   mode.SetBounds(340,165,140,30);mode.DropDownStyle=ComboBoxStyle.DropDownList;
   mode.Items.AddRange(new[]{"Asl nusxa","Lotin","Кирилл"});mode.SelectedIndex=0;
   Controls.Add(mode);mode.SelectedIndexChanged+=delegate{RenderCards();};
-  status=Caption("",495,162,271,32);
+  status=Caption("",285,64,644,24);
   historyButton=ActionButton("Tarix",801,161,127,delegate{ToggleHistory();});
   edit=ActionButton("Tahrirlash",438,26,150,EditRecord);
   erase=ActionButton("Tarixni tozalash",438,26,150,delegate{
@@ -362,8 +363,19 @@ partial class App:Form,IMessageFilter {
   RefreshTypes();ClearFields();
  }
  static string[] Upgrade(string[] a){return a.Length==4?a.Concat(new[]{""}).ToArray():a;}
- static int FindUser(string[] a,string key){
-  for(int i=2;i<a.Length;i+=3)if(Norm(a[i]).Contains(key))return i;
+ static string PhoneDigits(string value){return Regex.Replace(value,@"[^0-9]","");}
+ static bool PhoneMatches(string field,string digits){
+  if(digits=="")return true;
+  foreach(string number in Regex.Split(field,@"[\r\n,;/|]+")){
+   var stored=PhoneDigits(number);
+   if(stored.Length==9&&digits.StartsWith("998")&&digits.Length>3)stored="998"+stored;
+   if(stored.Contains(digits))return true;
+  }
+  return false;
+ }
+ static int FindUser(string[] a,string key,string phone=""){
+  for(int i=2;i<a.Length;i+=3)
+   if(Norm(a[i]).Contains(key)&&PhoneMatches(a[i+1],phone))return i;
   return -1;
  }
 
@@ -545,13 +557,16 @@ partial class App:Form,IMessageFilter {
  }
  void Filter(){
   string inn=Norm(q[0].Text),name=Norm(q[2].Text);
+  string phone=PhoneDigits(q[3].Text);
+  if(phone.StartsWith("00998"))phone=phone.Substring(2);
+  if(phone==""&&q[3].Text.Any(char.IsLetter))phone="invalid";
   var words=Regex.Split(q[1].Text,@"\s+").Select(Norm).ToArray();
     viewed.Stop();browsing=false;matches.Clear();
   var unique=new HashSet<string>();
   {
    foreach(var a in data){
     if(a==null)continue;
-    if(!MatchesType(a)||!Norm(a[0]).Contains(inn)||FindUser(a,name)<0||!words.All(Norm(a[1]).Contains))continue;
+    if(!MatchesType(a)||!Norm(a[0]).Contains(inn)||FindUser(a,name,phone)<0||!words.All(Norm(a[1]).Contains))continue;
     var item=a;
     if(unique.Add(String.Join("\t",item)))matches.Add(item);
    }
@@ -973,6 +988,15 @@ partial class App:Form,IMessageFilter {
      again.typeFilter.SelectedItem="Sinov turi";again.Filter();
      ok &= again.typeFilter.SelectedIndex>1&&again.matches.Count==1;
      ok &= again.matches.Count==1&&again.matches[0].SequenceEqual(v2)&&again.history[0].SequenceEqual(v2);
+     again.ClearFields();again.q[2].Text="Ikkinchi ism";
+     again.q[3].Text="+998 (90) 123-45-67";
+     ok &= again.matches.Count==1&&again.matches[0][0]=="123456789";
+     again.q[3].Text="90 000 00 00";ok &= again.matches.Count==0;
+     again.q[3].Text="123-45";ok &= again.matches.Count==1;
+     again.typeFilter.SelectedItem="MTT";again.Filter();ok &= again.matches.Count==0;
+     again.ClearFields();ok &= again.q[3].Text==""&&again.typeFilter.SelectedIndex==0;
+     again.q[3].Text="901234567";ok &= again.matches.Any(a=>a[0]=="123456789");
+     ok &= PhoneMatches("91-111-22-33\n93-000-44-55","998930004455")&&!PhoneMatches("91-111-22-33\n93-000-44-55","223393");
      again.ClearFields();again.q[2].Text="Ikkinchi ism";
      ok &= again.SearchEditor("123456789 Ikkinchi").Single()[7]=="Hisobchi"&&again.pages[0].Cells.Count==8;
      ok &= Upgrade(new[]{"1","a","b","c"}).Length==5;
