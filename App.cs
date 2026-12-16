@@ -216,7 +216,7 @@ partial class App:Form,IMessageFilter {
   return typeFilter.SelectedIndex==1?kind=="":String.Equals(kind,(string)typeFilter.SelectedItem,StringComparison.OrdinalIgnoreCase);
  }
  App(){
-  Text="Tashkilotlar Plus  •  "+Release.Number;Font=new Font("Segoe UI",10);
+  Text="Tashkilotlar Plus  •  "+Release.Number+(userName==null?"":"  •  "+userName);Font=new Font("Segoe UI",10);
   BackColor=Color.FromArgb(242,246,249);StartPosition=FormStartPosition.CenterScreen;
   MinimumSize=new Size(960,540);ClientSize=new Size(1160,690);
   var heading=Caption("Tashkilotlar",22,10,265,42);
@@ -835,6 +835,56 @@ partial class App:Form,IMessageFilter {
    if(!IsDisposed)MessageBox.Show(this,"Yangilab bo‘lmadi. Internet va papkaga yozish ruxsatini tekshiring.\n"+ex.Message,"Yangilash");
   }finally{if(!IsDisposed){button.Text="Yangilash";button.Enabled=true;}}
  }
+ static string userName;
+ static string UserFile{get{return Path.Combine(Path.GetDirectoryName(pathHistory),"profile.dat");}}
+ static bool ValidName(string name){
+  return name.Length>=2&&name.Length<=50&&Regex.IsMatch(name,@"^[\p{L}\p{Nd}][\p{L}\p{M}\p{Nd} ._ʼʻ‘’'-]*\z");
+ }
+ static void SaveProfile(string path,string name){
+  var bytes=ProtectedData.Protect(Encoding.UTF8.GetBytes(name),null,DataProtectionScope.CurrentUser);
+  File.WriteAllBytes(path,bytes);
+ }
+ static string ReadProfile(string path){
+  if(!File.Exists(path))return null;
+  try{
+   string name=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser));
+   return ValidName(name)?name:null;
+  }catch(CryptographicException){return null;}
+ }
+ static bool Register(){
+  userName=ReadProfile(UserFile);
+  if(userName!=null)return true;
+  using(var d=new Form{Text="Tashkilotlar Plus",ClientSize=new Size(472,322),StartPosition=FormStartPosition.CenterScreen,
+   FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Color.White,Font=new Font("Segoe UI",10)}){
+   var title=new Label{Text="Ro‘yxatdan o‘tish",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=26,Top=20,Width=420,Height=44};
+   var label=new Label{Text="Foydalanuvchi nomi",Left=30,Top=80,Width=410,Height=24};
+   var input=new TextBox{Left=30,Top=108,Width=412,Font=new Font("Segoe UI",13),MaxLength=50};
+   var info=new Label{Left=30,Top=151,Width=412,Height=50,Text="Ismingiz Netlify’da saqlanadi va faqat administratorga ko‘rinadi. Birinchi kirish uchun internet kerak."};
+   var note=new Label{Left=30,Top=202,Width=412,Height=52,ForeColor=Color.Firebrick};
+   var submit=new Button{Text="Ro‘yxatdan o‘tish",Left=30,Top=258,Width=412,Height=42,BackColor=Color.Teal,ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
+   d.Controls.AddRange(new Control[]{title,label,input,info,note,submit});d.AcceptButton=submit;
+   submit.Click+=async delegate{
+    string name=Regex.Replace(input.Text.Trim(),@"\s+"," ").Normalize();
+    if(!ValidName(name)){note.Text="2–50 ta belgi kiriting. Nom harf yoki raqam bilan boshlansin.";input.Focus();return;}
+    submit.Enabled=input.Enabled=false;note.Text="Ro‘yxatdan o‘tilmoqda…";
+    try{
+     Directory.CreateDirectory(Path.GetDirectoryName(UserFile));
+     string idPath=UserFile+".id";
+     if(!File.Exists(idPath))File.WriteAllText(idPath,NewId());
+     string id=File.ReadAllText(idPath).Trim();
+     using(var c=SyncClient()){
+      string answer=await c.UploadStringTaskAsync(endpoint+"?users=1","POST",id+"|"+name);
+      if(d.IsDisposed)return;
+      if(answer!="registered"){note.Text="Ro‘yxatdan o‘tish tasdiqlanmadi.";return;}
+     }
+     SaveProfile(UserFile,name);userName=name;d.DialogResult=DialogResult.OK;
+    }catch(WebException){if(!d.IsDisposed)note.Text="Ro‘yxatdan o‘tilmadi. Internetni tekshirib, qayta urinib ko‘ring.";}
+    catch(Exception){if(!d.IsDisposed)note.Text="Profilni saqlab bo‘lmadi. Qayta urinib ko‘ring.";}
+    finally{if(!d.IsDisposed)submit.Enabled=input.Enabled=true;}
+   };
+   return d.ShowDialog()==DialogResult.OK&&userName!=null;
+  }
+ }
  [STAThread] static int Main(string[] args){
   if(args.Contains("/verify-package")){
    try{return Unpack(File.ReadAllText("public/release.txt").Trim().Split('|'),File.ReadAllBytes("public/package.bin")).SequenceEqual(File.ReadAllBytes(Application.ExecutablePath))?0:1;}
@@ -844,10 +894,16 @@ partial class App:Form,IMessageFilter {
   testing=test; if(test)Application.ThreadException+=delegate(object o,System.Threading.ThreadExceptionEventArgs a){File.WriteAllText("traceerr.txt",a.Exception.ToString());Environment.Exit(4);};
   try{
    Application.EnableVisualStyles();
+   if(!test&&!Register())return 0;
    if(test)pathHistory=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".xml");
    using(var f=new App()){
     if(!test){Application.Run(f);return 0;}
     bool ok=f.pages.Count>400;
+    string tmpUser=pathHistory+".profile";
+    ok &= ValidName("O‘ktam Yo‘ldoshev")&&ValidName("Мунис")&&!ValidName(" ")&&!ValidName("a|b")&&!ValidName(new string('a',51));
+    SaveProfile(tmpUser,"O‘ktam Yo‘ldoshev");
+    ok &= ReadProfile(tmpUser)=="O‘ktam Yo‘ldoshev";
+    File.Delete(tmpUser);
     f.ChooseTheme(true);
     f.typeFilter.SelectedItem="Mahalla";f.Filter();
     ok &= f.matches.Count>0&&f.matches.All(a=>f.OrgType(a)=="Mahalla");

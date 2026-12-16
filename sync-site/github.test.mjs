@@ -19,3 +19,16 @@ assert.equal(data.directory.queue.b2,'another');
 assert.equal(await (await post(batch)).text(),'idle');
 assert.throws(()=>open(randomBytes(32),batch));
 console.log("Encrypted transfer and concurrent save passed");
+import {profiles} from "./github.mjs";
+const userDB={get:async k=>k==="profiles"?JSON.parse(data[k]):data[k],getWithMetadata:async k=>data[k]?{data:JSON.parse(data[k]),etag:'1'}:null,
+ set:async(k,v)=>{data[k]=v;return {modified:true}}};
+const signup=(name,client=true)=>profiles(userDB,new Request(url,{method:"POST",body:"a".repeat(32)+"|"+name}),false,client);
+assert.equal((await signup("Test",false)).status,403);
+assert.equal((await signup(" ")).status,400);
+assert.equal((await signup("<script>")).status,400);
+for(let i=0;i<2;i++)assert.equal(await (await signup("O‘ktam")).text(),"registered");
+assert(!data.profiles.includes("O‘ktam"));
+assert.equal((await profiles(db,new Request(url),false,true)).status,403);
+const names=await (await profiles(userDB,new Request(url),true,false)).json();
+assert.deepEqual(names.map(u=>u.name),["O‘ktam"]);
+console.log("Registration, encryption, duplicate and access checks passed");

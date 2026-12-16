@@ -47,3 +47,9 @@ Loyiha papkasida VS Code terminalini ochib quyidagi buyruqni bajaring.
 Yoki Terminal menyusidan Run Task orqali “Tashkilotlar: GitHub orqali nashr qilish” vazifasini tanlang. Dastur saytdagi versiyaning oxirgi raqamini birga oshiradi. Istalgan versiyani belgilash uchun buyruq oxiriga -Version 1.3.0 kabi parametr kiriting.
 
 Nashr sinovlardan keyin tasdiqlangan fayllarni GitHub main tarmog‘iga yuboradi. Netlify avtomatik ravishda shu commitdan saytni yig‘adi. Terminal commit, versiya va paket xeshini tekshirib natijani ko‘rsatadi. Tekshiruv vaqti tugasa, qayta nashr qilishdan oldin Netlify deploy holatini tekshiring. Odatdagi tashkilot tahrirlari uchun Deploy.ps1 ishga tushirilmaydi. Ular GitHub Actions navbati orqali almashiladi.
+
+## Ro‘yxatdan o‘tish va administrator
+
+1.3.0 versiyasida birinchi ochishda internet orqali foydalanuvchi nomini kiriting. Server tasdiqlagach, dastur shu Windows profilida keyingi safar internetsiz ham ochiladi. Nom 2 dan 50 tagacha belgidan iborat bo‘lsin. Bu parolsiz ro‘yxatdan o‘tish bo‘lib, bir xil nomli turli foydalanuvchilar bo‘lishi mumkin.
+
+Administrator https://f95023c31890.netlify.app/#admin manzilida alohida kalit bilan ro‘yxatni ochadi. “Yangilash” yangi ro‘yxatni oladi. “Chiqish” yoki bo‘limni yopish ro‘yxatni yashiradi. Besh daqiqadan so‘ng kalitni qayta kiritish kerak. Administrator kalitini faqat shaxsiy himoyalangan joyda saqlang va GitHub’ga yubormang.

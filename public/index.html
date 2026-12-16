@@ -3,6 +3,17 @@
 <title>Tashkilotlar Plus · Windows uchun</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#edf4f5;color:#132f48;font:16px/1.55 "Segoe UI",sans-serif}main{width:min(960px,92%);margin:8vh auto}header,footer{display:flex;align-items:center;gap:14px}header{font-weight:700;font-size:20px}header b{background:#04776f;color:white;padding:4px 13px;border-radius:12px;font-size:24px}article{margin:36px 0;display:grid;grid-template-columns:1fr 1fr;box-shadow:0 18px 60px #132f4810;border-radius:24px;overflow:hidden;background:white}section,form{padding:clamp(24px,4vw,54px)}section{color:white;background:#142f49}h1{font-size:clamp(32px,4vw,48px);line-height:1.12;letter-spacing:-1.5px;margin:22px 0}p{color:#c4d7e3}small{color:#8be5cd;font-weight:600}label{display:block;font-size:22px;font-weight:650}input,button{width:100%;padding:15px;font:inherit;border:1px solid #c1d0da;border-radius:10px;margin-top:18px}button{background:#00756c;color:white;font-weight:600;cursor:pointer;border:0}button:hover{background:#005e55}output,footer{font-size:14px;color:#466170}output{display:block;margin-top:16px}footer{justify-content:space-between;flex-wrap:wrap}@media(max-width:700px){article{grid-template-columns:1fr}main{margin:4vh auto}}
+#admin{background:white;border-radius:18px;margin-top:26px;padding:22px 28px}
+summary{cursor:pointer;font-weight:650;color:#00685f}
+#admin form{padding:20px 0 0;max-width:480px}
+#admin label{font-size:16px}
+#admin button{width:auto;margin-right:8px}
+#admin input{margin-top:8px}
+#admin table{width:100%;text-align:left;border-collapse:collapse;margin-top:14px;font-size:15px;table-layout:fixed}
+#admin td,#admin th{padding:12px 5px;border-bottom:1px solid #dae7ea;overflow-wrap:anywhere}
+#admin th{color:#00685f}
+#admin .secondary{background:#e8f1f2;color:#142f49}
+@media(max-width:600px){#admin{padding:16px}#admin table{font-size:13px}}
 </style>
 <main><header><b>+</b> Tashkilotlar Plus</header>
 <article><section><small>WINDOWS &nbsp; / &nbsp; <span id="version">...</span></small>
@@ -11,7 +22,21 @@
 <input id="key" required type="password" autocomplete="off" placeholder="Maxsus kalitni kiriting">
 <button disabled>↓ &nbsp; Windows uchun yuklab olish</button>
 <output aria-live="polite">Kalitni administratordan oling. 1.2.0 dan eski versiyadan yangilash uchun yangi kalit bilan dasturni qayta yuklang.</output></form></article>
-<footer>Yangi versiya chiqqanda dasturning yuqori panelida “Yangilash” tugmasi paydo boʻladi.</footer></main>
+<footer>Dastlabki kirishda internetga ulanib, foydalanuvchi nomingizni kiriting.</footer>
+<details id="admin">
+<summary>Administrator · Foydalanuvchilar</summary>
+<form id="access">
+<label for="adminKey">Administrator kaliti</label>
+<input id="adminKey" type="password" autocomplete="off" required placeholder="Alohida administrator kalitini kiriting">
+<button>Ro‘yxatni ochish</button>
+</form>
+<output id="message" aria-live="polite"></output>
+<div id="directory" hidden>
+<button id="reload" type="button">Yangilash</button>
+<button id="logout" type="button" class="secondary">Chiqish</button>
+<table><thead><tr><th>Foydalanuvchi nomi</th><th>Ro‘yxatdan o‘tgan vaqt (Toshkent)</th></tr></thead><tbody></tbody></table>
+</div>
+</details></main>
 <script src="app.js"></script></html>
 
 

@@ -51,3 +51,29 @@ export async function relay(db,req,request=fetch){
  }
  return reply("Busy",503);
 }
+// Use a separate store so usernames never enter the GitHub queue.
+export async function profiles(db,req,admin,client){
+ if(req.method==="GET"){
+  if(!admin)return reply("Denied",403);
+  const data=await db.get("profiles",{type:"json"})||{};
+  const key=await secret(db);
+  const list=Object.values(data).map(v=>open(key,v)).sort((a,b)=>b.date.localeCompare(a.date));
+  return Response.json(list,{headers:{"Cache-Control":"no-store"}});
+ }
+ if(req.method!=="POST"||!client)return reply("Denied",403);
+ const parts=(await req.text()).split("|");
+ const id=parts[0],name=(parts[1]||"").trim().normalize();
+ if(parts.length!==2||!/^[0-9a-f]{32}$/.test(id)||name.length<2||name.length>50||
+    !/^[\p{L}\p{Nd}][\p{L}\p{M}\p{Nd} ._ʼʻ‘’'-]*$/u.test(name))return reply("Invalid",400);
+ const key=await secret(db);
+ const value=seal(key,{name,date:new Date().toISOString()});
+ for(let i=0;i<6;i++){
+  const existing=await db.getWithMetadata("profiles",{type:"json"});
+  const users=existing?.data||{};
+  if(users[id])return open(key,users[id]).name===name?reply("registered"):reply("conflict",409);
+  users[id]=value;
+  const result=await db.set("profiles",JSON.stringify(users),existing?{onlyIfMatch:existing.etag}:{onlyIfNew:true});
+  if(result.modified)return reply("registered");
+ }
+ return reply("Busy",503);
+}

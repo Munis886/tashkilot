@@ -33,3 +33,43 @@ $('form').onsubmit=async e=>{
  }catch{out.textContent='Yuklab bo‘lmadi. Internetni tekshirib, sahifani yangilang.';}
  finally{button.disabled=false;}
 };
+const admin=$('#admin'), access=$('#access'), message=$('#message'), directory=$('#directory');
+let session='',pending,expiry;
+function logout(){
+ clearTimeout(expiry);
+ pending?.abort(); session=''; access.reset();
+ directory.hidden=true;access.hidden=false;
+ $('#admin tbody').replaceChildren();message.textContent='';
+}
+async function loadUsers(){
+ pending?.abort();
+ const req=new AbortController();pending=req;
+ message.textContent='Tekshirilmoqda…';
+ try{
+  const res=await fetch('/.netlify/functions/records?users=1',{
+   cache:'no-store',signal:req.signal,headers:{Authorization:'Bearer '+session}
+  });
+  if(!res.ok)throw Error(String(res.status));
+  const users=await res.json();
+  if(req.signal.aborted)return;
+  const fmt=new Intl.DateTimeFormat('uz-UZ',{timeZone:'Asia/Tashkent',dateStyle:'medium',timeStyle:'short'});
+  const body=$('#admin tbody');body.replaceChildren();
+  for(const user of users){
+   const row=body.insertRow();
+   row.insertCell().textContent=user.name;
+   row.insertCell().textContent=fmt.format(new Date(user.date));
+  }
+  directory.hidden=false;access.hidden=true;
+  message.textContent=users.length?'Ro‘yxatdan o‘tganlar soni — '+users.length:'Hozircha hech kim ro‘yxatdan o‘tmagan.';
+  clearTimeout(expiry);expiry=setTimeout(logout,300000);
+ }catch(err){
+  if(req.signal.aborted)return;
+  logout();message.textContent=err.message==='403'?'Administrator kaliti noto‘g‘ri.':'Ro‘yxatni yuklab bo‘lmadi. Qayta urinib ko‘ring.';
+ }
+}
+access.onsubmit=e=>{e.preventDefault();session=$('#adminKey').value.trim();access.reset();loadUsers();};
+$('#reload').onclick=loadUsers;
+$('#logout').onclick=logout;
+admin.ontoggle=()=>{if(!admin.open)logout();};
+window.addEventListener('pagehide',logout);
+if(location.hash==='#admin')admin.open=true;

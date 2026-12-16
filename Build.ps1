@@ -13,7 +13,7 @@ $sha=[Security.Cryptography.SHA256]::Create()
 $key=$sha.ComputeHash([Text.Encoding]::UTF8.GetBytes((Get-Content Yuklab-olish-kaliti.txt -Raw).Trim()))
 $source='static class Release { public const string Number="'+$Version+'", PublicKey="'+$rsa.ToXmlString($false)+'", Key="'+[Convert]::ToBase64String($key)+'"; }'
 Set-Content private/Release.cs $source -Encoding ASCII
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /codepage:65001 /target:winexe /out:BuildCandidate.exe /resource:Asos.xlsx,data /resource:mahalla.xml,mahalla /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll App.cs Sync.cs private\Release.cs
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /codepage:65001 /target:winexe /out:BuildCandidate.exe /resource:Asos.xlsx,data /resource:mahalla.xml,mahalla /r:System.Security.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll App.cs Sync.cs private\Release.cs
 if($LASTEXITCODE){throw 'Build failed'}
 function Test-Program($arg){
  $p=Start-Process .\BuildCandidate.exe -ArgumentList $arg -WindowStyle Hidden -Wait -PassThru
