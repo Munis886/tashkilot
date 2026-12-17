@@ -394,10 +394,12 @@ partial class App:Form,IMessageFilter {
   return data.Where(a=>a!=null&&terms.Length>0&&terms.All(t=>Norm(a[0]).Contains(t)||Norm(a[1]).Contains(t)||FindUser(a,t)>=0)&&seen.Add(String.Join("\t",a)));
  }
  static bool ContactCharacters(int col,string value){
-  return Regex.IsMatch(value,col==1?@"\A[0-9]+\z":@"\A[\p{L}\p{M} '‘’ʻʼ`-]+\z");
+  return Regex.IsMatch(value,col==1?@"\A[+0-9 ()-]+\z":@"\A[\p{L}\p{M} '‘’ʻʼ`-]+\z");
  }
  static bool ValidContact(int col,string value){
-  return !String.IsNullOrWhiteSpace(value)&&ContactCharacters(col,value)&&(col==1||Regex.IsMatch(value,@"[\p{Lu}\p{Ll}\p{Lt}\p{Lo}]"));
+  if(String.IsNullOrWhiteSpace(value))return true;
+  if(col==1)return Regex.IsMatch(value,@"\A\+?[0-9 ()-]+\z")&&Regex.IsMatch(value,"[0-9]");
+  return ContactCharacters(col,value)&&Regex.IsMatch(value,@"[\p{Lu}\p{Ll}\p{Lt}\p{Lo}]");
  }
  bool editorTest;
  void EditRecord(object sender,EventArgs e){
@@ -434,16 +436,24 @@ partial class App:Form,IMessageFilter {
    string[] current=null;
    Draft selected=null;
    var queued=new Dictionary<string[],Draft>();
-   Func<bool> valid=()=>{
-    if(current==null||table.Rows.Count==0||Norm(org.Text)==""||
-       (inn.Text.Trim()!=current[0]&&inn.Text.Trim()!=""&&!Regex.IsMatch(inn.Text.Trim(),@"^[0-9]{9}$")))return false;
+   Func<string[]> snapshot=()=>{
+    var values=new List<string>{inn.Text.Trim(),org.Text.Trim()};
     foreach(DataGridViewRow row in table.Rows){
-     foreach(DataGridViewCell cell in row.Cells){
-      string value=cell==table.CurrentCell&&table.IsCurrentCellInEditMode&&table.EditingControl!=null
-       ?table.EditingControl.Text:Convert.ToString(cell.Value);
-      if(!ValidContact(cell.ColumnIndex,value))return false;
-     }
+     var cells=row.Cells.Cast<DataGridViewCell>().Select(c=>
+      (c==table.CurrentCell&&table.IsCurrentCellInEditMode&&table.EditingControl!=null
+       ?table.EditingControl.Text:Convert.ToString(c.Value)).Trim()).ToArray();
+     if(cells.Any(v=>v!=""))values.AddRange(cells);
     }
+    if(values.Count==2)values.AddRange(new[]{"","",""});
+    return values.ToArray();
+   };
+   Func<bool> valid=()=>{
+    if(current==null||Norm(org.Text)==""||
+       (inn.Text.Trim()!=current[0]&&inn.Text.Trim()!=""&&!Regex.IsMatch(inn.Text.Trim(),@"^[0-9]{9}$")))return false;
+    var fields=snapshot();
+    if(current.SequenceEqual(fields)&&kind.Text.Trim()==(selected==null?OrgType(current):selected.kind))return false;
+    for(int i=2;i<fields.Length;i++)
+     if((i>=current.Length||fields[i]!=current[i])&&!ValidContact((i-2)%3,fields[i]))return false;
     return true;
    };
    Action validate=()=>{
@@ -466,16 +476,10 @@ partial class App:Form,IMessageFilter {
    table.CellEndEdit+=delegate{validate();};
    table.RowsAdded+=delegate{validate();};
    table.RowsRemoved+=delegate{validate();};
-   org.TextChanged+=changedText;inn.TextChanged+=changedText;
+   org.TextChanged+=changedText;inn.TextChanged+=changedText;kind.TextChanged+=changedText;
    Func<string[]> collect=()=>{
     table.EndEdit();
-    var values=new List<string>{inn.Text.Trim(),org.Text.Trim()};
-    foreach(DataGridViewRow row in table.Rows){
-     var cells=row.Cells.Cast<DataGridViewCell>().Select(c=>Convert.ToString(c.Value).Trim()).ToArray();
-     if(cells.Any(v=>v!=""))values.AddRange(cells);
-    }
-    if(values.Count==2)values.AddRange(new[]{"","",""});
-    return values.ToArray();
+    return snapshot();
    };
    Func<bool> clean=()=>current==null||(current.SequenceEqual(collect())&&kind.Text.Trim()==(selected==null?OrgType(current):selected.kind));
    Func<bool> leave=()=>clean()||MessageBox.Show(d,"Saqlanmagan o‘zgarishlardan voz kechilsinmi?","Tahrirlash",MessageBoxButtons.YesNo)==DialogResult.Yes;
@@ -575,7 +579,14 @@ partial class App:Form,IMessageFilter {
    if(editorTest){
     d.ShowInTaskbar=false;d.StartPosition=FormStartPosition.Manual;d.Location=new Point(-8000,-8000);d.Show();
     query.Text="123456789";results.SelectedIndex=0;
-    if(save.Enabled)throw new Exception("Formatted phone accepted");
+    if(save.Enabled)throw new Exception("Unchanged record");
+    for(int col=0;col<3;col++){
+     int i=table.Rows.Add("","","");
+     table[col,i].Value=col==1?"+998979992700":"Ali";
+     if(!save.Enabled)throw new Exception("Single field rejected");
+     table.Rows.RemoveAt(i);
+     if(save.Enabled)throw new Exception("Reverted edit");
+    }
     table[1,0].Value="998900000000";
     if(!save.Enabled)throw new Exception("Valid contacts rejected");
     table.CurrentCell=table[1,0];table.BeginEdit(false);
@@ -588,12 +599,12 @@ partial class App:Form,IMessageFilter {
     kind.SelectedItem="Tashkilot";
     addUser(null,EventArgs.Empty);table.EndEdit();table.CurrentCell=null;
     int last=table.Rows.Count-1;
-    if(save.Enabled)throw new Exception("Empty row accepted");
+    if(!save.Enabled)throw new Exception("Empty row blocked edit");
     table[0,last].Value="O‘ktam Yo‘ldoshev";table[1,last].Value="0012345";table[2,last].Value="Бош ҳисобчи";
     if(!save.Enabled)throw new Exception("Unicode contact rejected");
     for(int col=0;col<3;col++){
      var original=table[col,last].Value;
-     foreach(string bad in new[]{"","   ",col==1?"test":"1234",col==1?"90 123":"Ali1"}){
+     foreach(string bad in new[]{col==1?"test":"1234",col==1?"90+123":"Ali1"}){
       table[col,last].Value=bad;
       if(save.Enabled)throw new Exception("Invalid contact accepted");
      }

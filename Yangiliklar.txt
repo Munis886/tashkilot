@@ -5,3 +5,4 @@
 1.5.2|Internetsiz tahrirlar qurilmada saqlanadi va aloqa tiklangach avtomatik yuboriladi. / Oddiy foydalanuvchi tahriri administrator tasdig‘ini kutadi. Tasdiqlangan ma’lumotlar avtomatik yangilanadi. Tahrir xabarlari faqat adminga ko‘rinadi.
 1.5.3|Har bir qatorda ism va lavozim matn bilan, telefon faqat raqamlar bilan to‘ldirilganda Saqlash tugmasi faollashadi. / Bildirishnomalar qo‘ng‘iroqchasi ikki baravar kichraytirildi.
 1.5.4|Sayt, yangilanishlar va ma’lumot almashinuvi Vercel serveriga ko‘chirildi.
+1.5.5|Bitta maydon o‘zgarsa “Saqlash” faollashadi. Ism, telefon va lavozimni alohida kiritish mumkin. / Telefon raqamida + belgisi va bo‘sh joylar qabul qilinadi. Oddiy foydalanuvchi tahriri admin tasdig‘idan keyin qo‘llanadi.
