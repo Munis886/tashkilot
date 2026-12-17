@@ -1,6 +1,6 @@
 ﻿# Tashkilotlar Plus
 
-Sayt https://f95023c31890.netlify.app/
+Sayt https://tashkilot.vercel.app/
 
 Foydalanuvchiga sayt havolasini va Yuklab-olish-kaliti.txt ichidagi kalitni alohida, shaxsiy kanal orqali bering. Birinchi yuklashdan so‘ng Windows dasturini foydalanuvchi yozish huquqiga ega papkada saqlang. Yangilash uchun boshqa ochiq nusxalarni yoping.
 
@@ -22,7 +22,7 @@ App.cs o‘zgartirilgach, shu papkada PowerShell orqali quyidagi buyruqni bajari
 
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -Version 1.2.1 -Publish
 
-Buyruq dasturni yig‘adi, sinaydi, shifrlaydi, imzolaydi va GitHub main orqali Netlify saytiga yuboradi. Faqat mahalliy sinov uchun -Publish qismini olib tashlang. Dasturda “Yangilash” tugmasi bosilganda yangi versiya taklif etiladi.
+Buyruq dasturni yig‘adi, sinaydi, shifrlaydi, imzolaydi va GitHub main orqali Vercel saytiga yuboradi. Faqat mahalliy sinov uchun -Publish qismini olib tashlang. Dasturda “Yangilash” tugmasi bosilganda yangi versiya taklif etiladi.
 
 private/sign.xml imzolash kaliti va Yuklab-olish-kaliti.txt faylini xavfsiz joyda zaxiralang. Ularni o‘zgartirish eski nusxalarning yangilanishiga xalaqit beradi. private papkasini, Asos.xlsx, mahalla.xml, dastur EXE faylini va butun loyiha papkasini ochiq saytga yuklamang. Asos.xlsx fayli o‘zgarsa mahalliy tahrirlar boshqa faylga bog‘lanadi. Asosiy bazani almashtirishdan oldin tahrirlarni ko‘chirish zarur.
 
@@ -32,7 +32,7 @@ private/sign.xml imzolash kaliti va Yuklab-olish-kaliti.txt faylini xavfsiz joyd
 
 1.2.0 yangi imzo va yuklash kalitlarini ishlatadi. Eski nusxalar uchun saytdan bir marta qayta yuklash kerak. Yangi kalitni alohida shaxsiy kanal orqali bering.
 
-Yozuvlar navbatga tushadi. GitHub Actions har besh daqiqaga rejalashtirilgan, ammo kechikishi mumkin. U shifrlangan paketni tashkilot-sync tarmog‘iga joylaydi. Netlify ushbu paketni GitHub’dan qayta olib tekshirgach tahrirlarni tarqatadi. Ilova yangiliklarni har daqiqada tekshiradi.
+Yozuvlar navbatga tushadi. GitHub Actions har besh daqiqaga rejalashtirilgan, ammo kechikishi mumkin. U shifrlangan paketni tashkilot-sync tarmog‘iga joylaydi. Vercel ushbu paketni GitHub’dan qayta olib tekshirgach tahrirlarni tarqatadi. Ilova yangiliklarni har daqiqada tekshiradi.
 
 Nashr uchun faqat Publish.ps1 dagi fayllardan foydalaning. Mahalliy papkani to‘liq GitHub’ga yubormang. Maxfiy fayllarni .gitignore bilan himoyalash oldin yuklangan fayllarni tarixdan olib tashlamaydi.
 
@@ -48,13 +48,13 @@ Loyiha papkasida VS Code terminalini ochib quyidagi buyruqni bajaring.
 
 Yoki Terminal menyusidan Run Task orqali “Tashkilotlar: GitHub orqali nashr qilish” vazifasini tanlang. Dastur saytdagi versiyaning oxirgi raqamini birga oshiradi. Istalgan versiyani belgilash uchun buyruq oxiriga -Version 1.3.0 kabi parametr kiriting.
 
-Nashr sinovlardan keyin tasdiqlangan fayllarni GitHub main tarmog‘iga yuboradi. Netlify avtomatik ravishda shu commitdan saytni yig‘adi. Terminal commit, versiya va paket xeshini tekshirib natijani ko‘rsatadi. Tekshiruv vaqti tugasa, qayta nashr qilishdan oldin Netlify deploy holatini tekshiring. Odatdagi tashkilot tahrirlari uchun Deploy.ps1 ishga tushirilmaydi. Ular GitHub Actions navbati orqali almashiladi.
+Nashr sinovlardan keyin tasdiqlangan fayllarni GitHub main tarmog‘iga yuboradi. Vercel avtomatik ravishda shu commitdan saytni yig‘adi. Terminal commit, versiya va paket xeshini tekshirib natijani ko‘rsatadi. Tekshiruv vaqti tugasa, qayta nashr qilishdan oldin Vercel deploy holatini tekshiring. Odatdagi tashkilot tahrirlari uchun Deploy.ps1 ishga tushirilmaydi. Ular GitHub Actions navbati orqali almashiladi.
 
 ## Ro‘yxatdan o‘tish va administrator
 
 1.3.0 versiyasida birinchi ochishda internet orqali foydalanuvchi nomini kiriting. Server tasdiqlagach, dastur shu Windows profilida keyingi safar internetsiz ham ochiladi. Nom 2 dan 50 tagacha belgidan iborat bo‘lsin. Bu parolsiz ro‘yxatdan o‘tish bo‘lib, bir xil nomli turli foydalanuvchilar bo‘lishi mumkin.
 
-Administrator https://f95023c31890.netlify.app/#admin manzilida alohida kalit bilan ro‘yxatni ochadi. “Yangilash” yangi ro‘yxatni oladi. “Chiqish” yoki bo‘limni yopish ro‘yxatni yashiradi. Besh daqiqadan so‘ng kalitni qayta kiritish kerak. Administrator kalitini faqat shaxsiy himoyalangan joyda saqlang va GitHub’ga yubormang.
+Administrator https://tashkilot.vercel.app/#admin manzilida alohida kalit bilan ro‘yxatni ochadi. “Yangilash” yangi ro‘yxatni oladi. “Chiqish” yoki bo‘limni yopish ro‘yxatni yashiradi. Besh daqiqadan so‘ng kalitni qayta kiritish kerak. Administrator kalitini faqat shaxsiy himoyalangan joyda saqlang va GitHub’ga yubormang.
 
 ## Bildirishnomalar
 

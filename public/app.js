@@ -46,12 +46,12 @@ async function loadUsers(){
  const req=new AbortController();pending=req;
  message.textContent='Tekshirilmoqda…';
  try{
-  const res=await fetch('/.netlify/functions/records?users=1',{
+  const res=await fetch('/api/records?users=1',{
    cache:'no-store',signal:req.signal,headers:{Authorization:'Bearer '+session}
   });
   if(!res.ok)throw Error(String(res.status));
   const users=await res.json();
-  const review=await fetch('/.netlify/functions/records?requests=1',{cache:'no-store',signal:req.signal,headers:{Authorization:'Bearer '+session}});
+  const review=await fetch('/api/records?requests=1',{cache:'no-store',signal:req.signal,headers:{Authorization:'Bearer '+session}});
   if(!review.ok)throw Error(String(review.status));
   const requests=await review.json();
   if(req.signal.aborted)return;
@@ -60,7 +60,7 @@ async function loadUsers(){
   const send=async(route,method,body)=>{
    directory.inert=true;
    try{
-    const response=await fetch('/.netlify/functions/records?'+route+'=1',{
+    const response=await fetch('/api/records?'+route+'=1',{
      method,headers:{Authorization:'Bearer '+session,'Content-Type':'application/json'},body:JSON.stringify(body),signal:req.signal
     });
     if(!response.ok)throw Error(String(response.status));

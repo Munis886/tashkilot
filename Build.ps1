@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][version]$Version,[switch]$Publish,[string]$Notes)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
-$site='https://f95023c31890.netlify.app/'
+$site='https://tashkilot.vercel.app/'
 if($Publish){
  $current=(Invoke-RestMethod ($site+'release.txt') -ErrorAction Stop).Split('|')[0]
  if($Version -le [version]$current){throw 'Increase the version number'}

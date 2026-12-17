@@ -835,7 +835,7 @@ partial class App:Form,IMessageFilter {
  void Tile(Page card,string key,string value,int x,int y,int w,int h,Color bg,bool head){
   card.Cells.Add(new Cell{Key=key,Value=value,Bounds=new Rectangle(x,y,w,h),Background=bg,Header=head});
  }
- const string UpdateSite="https://f95023c31890.netlify.app/";
+ const string UpdateSite="https://tashkilot.vercel.app/";
  static string Digest(byte[] bytes){
   using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","");
  }
@@ -989,7 +989,7 @@ partial class App:Form,IMessageFilter {
    var title=new Label{Text="Ro‘yxatdan o‘tish",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=26,Top=20,Width=420,Height=44};
    var label=new Label{Text="Foydalanuvchi nomi",Left=30,Top=80,Width=410,Height=24};
    var input=new TextBox{Left=30,Top=108,Width=412,Font=new Font("Segoe UI",13),MaxLength=50};
-   var info=new Label{Left=30,Top=151,Width=412,Height=50,Text="Ismingiz Netlify’da saqlanadi va faqat administratorga ko‘rinadi. Birinchi kirish uchun internet kerak."};
+   var info=new Label{Left=30,Top=151,Width=412,Height=50,Text="Ismingiz Vercel’da saqlanadi va faqat administratorga ko‘rinadi. Birinchi kirish uchun internet kerak."};
    var note=new Label{Left=30,Top=202,Width=412,Height=52,ForeColor=Color.Firebrick};
    var submit=new Button{Text="Ro‘yxatdan o‘tish",Left=30,Top=258,Width=412,Height=42,BackColor=Color.Teal,ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
    d.Controls.AddRange(new Control[]{title,label,input,info,note,submit});d.AcceptButton=submit;

@@ -1,0 +1,6 @@
+{
+  "name":"tashkilot",
+  "private":true,
+  "dependencies":{"@vercel/blob":"2.9.0"},
+  "scripts":{"build":"node --check api/records.mjs && node sync-site/github.test.mjs && node -e \"require('fs').writeFileSync('public/deploy.txt',process.env.VERCEL_GIT_COMMIT_SHA||'manual')\""}
+}
