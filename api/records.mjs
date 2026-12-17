@@ -1,4 +1,4 @@
-import {get,put,BlobPreconditionFailedError} from '@vercel/blob';
+import {get,head,put,BlobPreconditionFailedError} from '@vercel/blob';
 function getStore({name}){
  const path=key=>name+'/'+key;
  async function read(key,opts){
@@ -11,7 +11,14 @@ function getStore({name}){
   return {data:opts?.type==='json'?JSON.parse(text):text,etag:item.blob.etag};
  }
  return {
-  getWithMetadata:read,
+  async getWithMetadata(key,opts){
+   // Use the storage API's write validator, not the HTTP stream ETag.
+   // Read it first so a concurrent change invalidates the conditional put.
+   const meta=await head(path(key));
+   if(!meta.etag)throw Error('Missing write validator');
+   const item=await read(key,opts);
+   return {...item,etag:meta.etag};
+  },
   async get(key,opts){return (await read(key,opts))?.data??null},
   async set(key,value,opts={}){
    try{

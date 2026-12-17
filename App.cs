@@ -451,7 +451,7 @@ partial class App:Form,IMessageFilter {
     if(current==null||Norm(org.Text)==""||
        (inn.Text.Trim()!=current[0]&&inn.Text.Trim()!=""&&!Regex.IsMatch(inn.Text.Trim(),@"^[0-9]{9}$")))return false;
     var fields=snapshot();
-    if(current.SequenceEqual(fields)&&kind.Text.Trim()==(selected==null?OrgType(current):selected.kind))return false;
+    if(selected==null&&current.SequenceEqual(fields)&&kind.Text.Trim()==OrgType(current))return false;
     for(int i=2;i<fields.Length;i++)
      if((i>=current.Length||fields[i]!=current[i])&&!ValidContact((i-2)%3,fields[i]))return false;
     return true;
@@ -501,7 +501,10 @@ partial class App:Form,IMessageFilter {
     queued.Clear();
     try{
      foreach(var draft in Drafts()){
-      if(query.Text.Trim()!=""&&!Norm(String.Join(" ",draft.values)).Contains(Norm(query.Text)))continue;
+      var link=syncState.Elements("link").FirstOrDefault(x=>(string)x.Attribute("id")==draft.id);
+      int pos=link==null&&Regex.IsMatch(draft.id,@"^b[0-9]+$")?int.Parse(draft.id.Substring(1)):link==null?-1:(int)link.Attribute("i");
+      bool matched=pos>=0&&pos<data.Count&&found.Remove(data[pos]);
+      if(!matched&&query.Text.Trim()!=""&&!Norm(String.Join(" ",draft.values.Concat(draft.old))).Contains(Norm(query.Text)))continue;
       queued[draft.values]=draft;
       found.Insert(0,draft.values);
      }
@@ -549,7 +552,7 @@ partial class App:Form,IMessageFilter {
        }
        string answer=await SubmitRecord(original,v,kind.Text.Trim(),selected);
        if(answer=="offline"){
-        show(null);refresh();notice.Text="Qurilmada saqlandi. Internet qaytgach yuboriladi.";return;
+        show(null);refresh();notice.Text=online?"Server band. Tahrir navbatda, avtomatik qayta yuboriladi.":"Qurilmada saqlandi. Internet qaytgach yuboriladi.";return;
        }
        if(answer=="pending"){
         show(null);refresh();notice.Text="So‘rov yuborildi. Administrator tasdig‘ini kuting.";return;

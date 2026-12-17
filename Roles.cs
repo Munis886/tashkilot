@@ -95,7 +95,11 @@ partial class App {
      ForgetDraft(item.rev);
      if(!IsDisposed)status.Text=answer=="pending"?"Oflayn tahrir administrator tasdig‘iga yuborildi.":"Oflayn tahrir serverga yuborildi.";
     }catch(WebException ex){
-     if(Temporary(ex)){online=false;break;}
+     if(Temporary(ex)){
+      online=ex.Response!=null;
+      if(!IsDisposed)status.Text=online?"Server band. Tahrir navbatda, qayta yuboriladi.":"Tahrir navbatda. Ulanish kutilmoqda.";
+      break;
+     }
      if(!IsDisposed)status.Text=item.values[1]+" · "+RequestError(ex);
     }
    }
@@ -168,8 +172,13 @@ partial class App {
   var rev=NewId();
   var item=new Draft{id=(string)link.Attribute("id"),@base=(string)link.Attribute("rev"),rev=rev,
    values=values??old,kind=kind??"",old=add?new string[0]:old,oldKind=add?"":OrgType(old),remove=remove};
-  if(draft==null&&!remove&&Drafts().Any(x=>x.id==item.id))
-   throw new Exception("Bu tashkilotning yuborilmagan tahriri bor. [Navbat] belgisidagi yozuvni tanlang.");
+  if(draft==null&&!remove){
+   draft=Drafts().FirstOrDefault(x=>x.id==item.id);
+   if(draft!=null&&(!draft.values.SequenceEqual(values)||draft.kind!=item.kind))
+    throw new Exception("Tahrir navbatda o‘zgardi. Tashkilotni qayta tanlang.");
+  }
+  if(draft!=null&&draft.values.SequenceEqual(item.values)&&draft.kind==item.kind&&draft.@base==item.@base)
+   item.rev=rev=draft.rev;
   if(draft!=null&&!add&&draft.@base!=item.@base){
    if(MessageBox.Show("Serverdagi yozuv o‘zgargan. Hozirgi qiymatlar:\n"+String.Join("  ",old)+"\n"+item.oldKind+
     "\nTahriringiz shu yozuv o‘rniga yuborilsinmi?","Tahrirni tekshiring",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
@@ -177,10 +186,10 @@ partial class App {
   }
   if(draft!=null&&add&&draft.values[0]==values[0])item.id=draft.id;
   string answer=null;
-  if(online||remove){
+  if(!testing){
    submitting=true;
    try{answer=await SendJson("?submit=1",item);}
-   catch(WebException ex){if(remove||!Temporary(ex))throw;online=false;}
+   catch(WebException ex){if(remove||!Temporary(ex))throw;online=ex.Response!=null;}
    finally{submitting=false;}
   }
   if(answer==null){
