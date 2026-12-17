@@ -393,6 +393,12 @@ partial class App:Form,IMessageFilter {
   var seen=new HashSet<string>();
   return data.Where(a=>a!=null&&terms.Length>0&&terms.All(t=>Norm(a[0]).Contains(t)||Norm(a[1]).Contains(t)||FindUser(a,t)>=0)&&seen.Add(String.Join("\t",a)));
  }
+ static bool ContactCharacters(int col,string value){
+  return Regex.IsMatch(value,col==1?@"\A[0-9]+\z":@"\A[\p{L}\p{M} '‘’ʻʼ`-]+\z");
+ }
+ static bool ValidContact(int col,string value){
+  return !String.IsNullOrWhiteSpace(value)&&ContactCharacters(col,value)&&(col==1||Regex.IsMatch(value,@"[\p{Lu}\p{Ll}\p{Lt}\p{Lo}]"));
+ }
  bool editorTest;
  void EditRecord(object sender,EventArgs e){
   if(!testing&&!canEdit)return;
@@ -428,6 +434,39 @@ partial class App:Form,IMessageFilter {
    string[] current=null;
    Draft selected=null;
    var queued=new Dictionary<string[],Draft>();
+   Func<bool> valid=()=>{
+    if(current==null||table.Rows.Count==0||Norm(org.Text)==""||
+       (inn.Text.Trim()!=current[0]&&inn.Text.Trim()!=""&&!Regex.IsMatch(inn.Text.Trim(),@"^[0-9]{9}$")))return false;
+    foreach(DataGridViewRow row in table.Rows){
+     foreach(DataGridViewCell cell in row.Cells){
+      string value=cell==table.CurrentCell&&table.IsCurrentCellInEditMode&&table.EditingControl!=null
+       ?table.EditingControl.Text:Convert.ToString(cell.Value);
+      if(!ValidContact(cell.ColumnIndex,value))return false;
+     }
+    }
+    return true;
+   };
+   Action validate=()=>{
+    if(d.Disposing||table.Disposing||table.IsDisposed)return;
+    save.Enabled=valid();
+    save.BackColor=save.Enabled?teal:Color.Gray;
+   };
+   EventHandler changedText=delegate{validate();};
+   KeyPressEventHandler filterInput=(o,args)=>{
+    if(!Char.IsControl(args.KeyChar)&&table.CurrentCell!=null)
+     args.Handled=!ContactCharacters(table.CurrentCell.ColumnIndex,args.KeyChar.ToString());
+   };
+   table.EditingControlShowing+=(o,args)=>{
+    args.Control.TextChanged-=changedText;
+    args.Control.TextChanged+=changedText;
+    args.Control.KeyPress-=filterInput;
+    args.Control.KeyPress+=filterInput;
+   };
+   table.CellValueChanged+=delegate{validate();};
+   table.CellEndEdit+=delegate{validate();};
+   table.RowsAdded+=delegate{validate();};
+   table.RowsRemoved+=delegate{validate();};
+   org.TextChanged+=changedText;inn.TextChanged+=changedText;
    Func<string[]> collect=()=>{
     table.EndEdit();
     var values=new List<string>{inn.Text.Trim(),org.Text.Trim()};
@@ -441,13 +480,15 @@ partial class App:Form,IMessageFilter {
    Func<bool> clean=()=>current==null||(current.SequenceEqual(collect())&&kind.Text.Trim()==(selected==null?OrgType(current):selected.kind));
    Func<bool> leave=()=>clean()||MessageBox.Show(d,"Saqlanmagan o‘zgarishlardan voz kechilsinmi?","Tahrirlash",MessageBoxButtons.YesNo)==DialogResult.Yes;
    Action<string[]> show=a=>{
+    table.EndEdit();
     selected=null;
     if(a!=null)queued.TryGetValue(a,out selected);
-    current=a;org.Enabled=inn.Enabled=table.Enabled=plus.Enabled=save.Enabled=remove.Enabled=a!=null;
+    current=a;org.Enabled=inn.Enabled=table.Enabled=plus.Enabled=remove.Enabled=a!=null;
     remove.Visible=selected==null&&(canDelete||testing);
     kind.Enabled=a!=null;kind.Text=a==null?"":selected==null?OrgType(a):selected.kind;
     org.Text=a==null?"":a[1];inn.Text=a==null?"":a[0];table.Rows.Clear();
     if(a!=null)for(int i=2;i<a.Length;i+=3)table.Rows.Add(a[i],a[i+1],a[i+2]);
+    validate();
     notice.Text=a==null?"Chap tomondan tashkilotni tanlang.":selected!=null?"Qurilmada saqlangan tahrir.":!online?"Oflayn · internet qaytgach avtomatik yuboriladi.":shared?(canDelete||roleLabel=="Doimiy ruxsat"?"O‘zgarishlar tasdiqsiz saqlanadi.":"Saqlash orqali administratorga so‘rov yuboriladi."):"Alohida Excel fayli. Asosiy ro‘yxatga qayting.";
    };
    var found=new List<string[]>();bool busy=false;
@@ -482,6 +523,7 @@ partial class App:Form,IMessageFilter {
     org.Focus();
    };
    EventHandler commit=async delegate{
+    if(!table.EndEdit()||!valid()){validate();return;}
     var v=collect();
     if(Norm(v[1])==""){MessageBox.Show(d,"Tashkilot nomini kiriting.");return;}
     if(v[0]!=current[0]&&v[0]!=""&&!Regex.IsMatch(v[0],@"^[0-9]{9}$")){MessageBox.Show(d,"INN 9 ta raqamdan iborat bo‘lishi kerak.");return;}
@@ -531,12 +573,34 @@ partial class App:Form,IMessageFilter {
     }catch(Exception ex){MessageBox.Show(d,RequestError(ex));}finally{d.Enabled=true;}
    };
    if(editorTest){
+    d.ShowInTaskbar=false;d.StartPosition=FormStartPosition.Manual;d.Location=new Point(-8000,-8000);d.Show();
     query.Text="123456789";results.SelectedIndex=0;
+    if(save.Enabled)throw new Exception("Formatted phone accepted");
+    table[1,0].Value="998900000000";
+    if(!save.Enabled)throw new Exception("Valid contacts rejected");
+    table.CurrentCell=table[1,0];table.BeginEdit(false);
+    var input=(TextBox)table.EditingControl;
+    input.Text="test";
+    if(save.Enabled)throw new Exception("Invalid pasted phone");
+    input.Text="998900000000";
+    if(!save.Enabled)throw new Exception("Valid live phone rejected");
+    table.EndEdit();
     kind.SelectedItem="Tashkilot";
-    addUser(null,EventArgs.Empty);table.EndEdit();
+    addUser(null,EventArgs.Empty);table.EndEdit();table.CurrentCell=null;
     int last=table.Rows.Count-1;
+    if(save.Enabled)throw new Exception("Empty row accepted");
+    table[0,last].Value="O‘ktam Yo‘ldoshev";table[1,last].Value="0012345";table[2,last].Value="Бош ҳисобчи";
+    if(!save.Enabled)throw new Exception("Unicode contact rejected");
+    for(int col=0;col<3;col++){
+     var original=table[col,last].Value;
+     foreach(string bad in new[]{"","   ",col==1?"test":"1234",col==1?"90 123":"Ali1"}){
+      table[col,last].Value=bad;
+      if(save.Enabled)throw new Exception("Invalid contact accepted");
+     }
+     table[col,last].Value=original;
+    }
     table[0,last].Value="Uchinchi ism";table[1,last].Value="909999999";table[2,last].Value="Menejer";
-    commit(null,EventArgs.Empty);return;
+    commit(null,EventArgs.Empty);table.EndEdit();d.Close();return;
    }
    d.FormClosing+=(o,args)=>{if(!leave())args.Cancel=true;};
    show(null);refresh();
@@ -1127,7 +1191,8 @@ partial class App:Form,IMessageFilter {
       ok &= client.inbox.Any(n=>(string)n.Attribute("who")=="Ali"&&n.Value.Contains("123 → 789"));
       ok &= client.inbox.Any(n=>(string)n.Attribute("who")=="Vali"&&n.Value.Contains("789 → 123"));
       ok &= client.Merge(batch,p=>DialogResult.Cancel)==0&&client.UnreadCount==2;
-      using(var image=new Bitmap(66,55))client.bell.DrawToBitmap(image,new Rectangle(0,0,66,55));
+      ok &= client.bell.Size==new Size(33,28);
+      using(var image=new Bitmap(33,28))client.bell.DrawToBitmap(image,client.bell.ClientRectangle);
       rev=r2;
       ok &= !client.HasUpdates(id+"|"+rev)&&!client.syncAvailable;
       var row=client.SearchEditor("999999987").Single();

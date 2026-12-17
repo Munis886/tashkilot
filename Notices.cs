@@ -77,7 +77,7 @@ partial class App {
   return long.TryParse((string)n.Attribute("at"),out value)&&value>0&&value<DateTime.MaxValue.Ticks?value:0;
  }
  void SetupBell(){
-  bell.SetBounds(205,15,66,55);bell.FlatStyle=FlatStyle.Flat;bell.FlatAppearance.BorderSize=0;
+  bell.SetBounds(205,29,33,28);bell.FlatStyle=FlatStyle.Flat;bell.FlatAppearance.BorderSize=0;
   bell.Cursor=Cursors.Hand;bell.AccessibleRole=AccessibleRole.PushButton;
   bell.Paint+=PaintBell;bell.Click+=OpenInbox;
   Controls.Add(bell);Disposed+=delegate{bellTip.Dispose();};
@@ -109,6 +109,7 @@ partial class App {
  }
  void PaintBell(object sender,PaintEventArgs args){
   var g=args.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+  g.ScaleTransform(.5f,.5f);
   using(var pen=new Pen(ink,2.6f))
   using(var p=new GraphicsPath()){
    pen.StartCap=pen.EndCap=LineCap.Round;pen.LineJoin=LineJoin.Round;
@@ -116,11 +117,12 @@ partial class App {
    p.AddBezier(26,16,39,16,33,30,39,36);
    p.CloseFigure();g.DrawPath(pen,p);g.DrawLine(pen,26,13,26,16);g.DrawArc(pen,22,36,8,6,15,150);
   }
+  g.ResetTransform();
   int count=UnreadCount;
   if(count==0)return;
-  var area=new Rectangle(count<10?34:31,3,count<10?22:33,22);
+  var area=new Rectangle(count<10?17:13,1,count<10?13:20,13);
   using(var red=new SolidBrush(Color.FromArgb(214,32,54)))
-  using(var font=new Font("Segoe UI",9,FontStyle.Bold)){
+  using(var font=new Font("Segoe UI",9,FontStyle.Bold,GraphicsUnit.Pixel)){
    g.FillEllipse(red,area);
    TextRenderer.DrawText(g,count>99?"99+":count.ToString(),font,area,Color.White,
     TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine);
