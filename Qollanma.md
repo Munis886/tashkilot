@@ -6,11 +6,11 @@ Foydalanuvchiga sayt havolasini va Yuklab-olish-kaliti.txt ichidagi kalitni aloh
 
 ## Umumiy ro‘yxat
 
-1.5.0 versiyasida tahrirlash uchun internet kerak. Barcha nusxalarni yangilang. Sayt administratori #admin sahifasida “Kirish” orqali foydalanuvchining rolini tanlaydi va adminlikni yoqadi yoki o‘chiradi. Huquqlar Windows profiliga bog‘langan.
+1.5.2 versiyasida tahrirlash huquqi internet orqali bir marta tekshirilgan foydalanuvchi internetsiz ham tahrir saqlashi mumkin. Tahrirlash oynasida bunday yozuvlar [Navbat] bilan belgilanadi. Navbat Windows profilida shifrlangan holda saqlanadi. Dastur ishga tushganda va har daqiqada internetni tekshiradi. Aloqa tiklangach tahrirlar avtomatik yuboriladi. Oddiy foydalanuvchi tahriri tasdiqlangach umumiy ro‘yxatga kiradi. Serverdagi yozuv o‘zgargan bo‘lsa, navbatdagi tahrirni tekshirib qayta saqlang. O‘chirish uchun internet kerak. Barcha nusxalarni yangilang. Sayt administratori #admin sahifasida “Kirish” orqali foydalanuvchining rolini tanlaydi va adminlikni yoqadi yoki o‘chiradi. Huquqlar Windows profiliga bog‘langan.
 
 Oddiy foydalanuvchi “Saqlash” orqali so‘rov yuboradi. Tasdiqqacha ro‘yxat o‘zgarmaydi. Doimiy ruxsat bilan tashkilot qo‘shish va tahrirlash darhol amalga oshadi. Faqat ko‘rish va nusxalash rolida tahrir yopiq. Adminlik yoqilganda dasturda so‘rovlarni tasdiqlash yoki rad etish, bevosita qo‘shish, tahrirlash va o‘chirish mumkin. Adminlik o‘chirilganda tanlangan rol amal qiladi.
 
-Tahrirlash oynasida “Yangi tashkilot” orqali yozuv qo‘shiladi. Dastur asosiy ro‘yxatdagi o‘zgarishlarni ochilganda va har daqiqada tekshiradi. Sariq “Ma’lumotlarni yangilash” tugmasi faqat olinmagan yoki yuborilmagan tahrirlar bo‘lganda ko‘rinadi. Internet qaytgach shu tugmani bosing. Almashuv tugagach tugma yashirinadi. 1.1.0 dan oldingi tahrirlar avtomatik yuborilmaydi.
+Tahrirlash oynasida “Yangi tashkilot” orqali yozuv qo‘shiladi. Dastur asosiy ro‘yxatdagi o‘zgarishlarni ochilganda va har daqiqada tekshiradi. Yangi ma’lumotlar avtomatik qo‘llanadi. Mahalliy tahrirlar to‘qnashsa yoki yuborilmagan bo‘lsa, “Ma’lumotlarni yangilash” tugmasidan foydalaning. 1.1.0 dan oldingi tahrirlar avtomatik yuborilmaydi.
 
 Bir yozuv ikki joyda tahrirlansa, dastur ikkala nusxani ko‘rsatadi. “Ha” umumiy nusxani qabul qiladi. “Yo‘q” mahalliy nusxani yuboradi. “Bekor qilish” tanlovni keyinga qoldiradi.
 
@@ -58,7 +58,7 @@ Administrator https://f95023c31890.netlify.app/#admin manzilida alohida kalit bi
 
 ## Bildirishnomalar
 
-1.4.0 dan boshlab sarlavha yonidagi qo‘ng‘iroqcha o‘qilmagan xabarlar sonini ko‘rsatadi. “Ma’lumotlarni yangilash” orqali qabul qilingan yozuvlar uchun tahrir vaqti, foydalanuvchi kiritgan nom, tashkilot va o‘zgargan qiymatlar ko‘rinadi. Foydalanuvchi nomi parolsiz ro‘yxatdan o‘tishda kiritilgan ism bo‘lib, tasdiqlangan shaxsni bildirmaydi. Oldingi dasturda tahrirlangan yozuvlarda muallif ko‘rsatilmasligi mumkin. Almashuvda har bir tashkilotning oxirgi 20 tagacha tahriri paket hajmiga qarab uzatiladi. Qabul qilingan xabarlar Windows profilida saqlanadi. Bildirishnomalar ochilganda ro‘yxat o‘qilgan deb belgilanadi.
+1.4.0 dan boshlab sarlavha yonidagi qo‘ng‘iroqcha o‘qilmagan xabarlar sonini ko‘rsatadi. 1.5.1 dan boshlab faqat administrator bildirishnomalarida tahrir vaqti, foydalanuvchi kiritgan nom, tashkilot va o‘zgargan qiymatlar ko‘rinadi. Foydalanuvchi nomi parolsiz ro‘yxatdan o‘tishda kiritilgan ism bo‘lib, tasdiqlangan shaxsni bildirmaydi. Oldingi dasturda tahrirlangan yozuvlarda muallif ko‘rsatilmasligi mumkin. Almashuvda har bir tashkilotning oxirgi 20 tagacha tahriri paket hajmiga qarab uzatiladi. Qabul qilingan xabarlar Windows profilida saqlanadi. Bildirishnomalar ochilganda ro‘yxat o‘qilgan deb belgilanadi.
 
 Nashr paytida foydalanuvchilarga ko‘rinadigan izohni -Notes parametri orqali kiriting. Parametr berilmasa va shu versiya uchun Yangiliklar.txt da matn bo‘lmasa, terminal uni so‘raydi. Izohga maxfiy ma’lumot kiritmang.
 

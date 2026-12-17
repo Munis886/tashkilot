@@ -63,6 +63,16 @@ assert.equal((await decide('approve')).status,409);
 await call('submit',user,item);
 assert.equal((await decide('approve')).status,200);
 assert.equal((await decide('approve')).status,409);
+assert.equal(await (await call('versions',user)).text(),'b42|'+record);
+async function packetFor(profile){
+ const row=await (await call('data',profile)).text();
+ return JSON.parse(Buffer.from(row.split('|~')[1],'base64').toString());
+}
+assert.deepEqual((await packetFor(user)).events,[]);
+const event=(await packetFor(boss)).events[0];
+assert.equal(event.who,'User b');
+assert.match(event.detail,/123/);
+assert.deepEqual(await (await call('requests',boss)).json(),[]);
 async function syncData(){
  const sealed=await (await relay(orgs,new Request(url))).text();
  assert(!sealed.includes("Name"));
@@ -82,4 +92,4 @@ assert.equal(await (await call('submit',boss,{...change,base:change.rev,rev:"f".
 assert.equal((await syncData()).removed,true);
 await update(aid,'normal',false);
 assert.equal((await call('requests',boss)).status,403);
-console.log("Role changes, request review, synchronization, deletion and revocation passed");
+console.log("Role changes, request review and private notices, synchronization, deletion and revocation passed");

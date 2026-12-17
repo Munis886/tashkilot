@@ -144,11 +144,12 @@ export async function actions(db,registry,req,root,client){
   const state=await db.get("directory",{type:"json"})||{live:{},queue:{}};
   if(reviewing)return json(Object.values(state.requests||{}).map(x=>open(key,x)).sort((a,b)=>b.date.localeCompare(a.date)));
   if(!person)return reply("Denied",403);
-  const rows=Object.entries(state.live).filter(([id])=>!state.queue[id]).map(([,row])=>row);
+  const rows=Object.values({...state.live,...state.queue});
   return reply(rows.map(row=>{
    const [id,rev]=row.split("|");
    if(params.has("versions"))return id+"|"+rev;
    const packet=readNew(key,row);
+   if(packet&&!admin)packet.events=[];
    return packet?id+"|"+rev+"|~"+Buffer.from(JSON.stringify(packet)).toString("base64"):row;
   }).join("\n"));
  }

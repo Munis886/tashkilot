@@ -42,6 +42,11 @@ partial class App {
    using(var c=SyncClient()){
     string text=await c.DownloadStringTaskAsync(endpoint+"?versions=1&t="+DateTime.UtcNow.Ticks);
     if(!IsDisposed&&!syncing&&shared&&snapshot==syncState){
+     if(HasUpdates(text)){
+      text=await c.DownloadStringTaskAsync(endpoint+"?t="+DateTime.UtcNow.Ticks);
+      if(IsDisposed||syncing||!shared||snapshot!=syncState||!Enabled||Application.OpenForms.Cast<Form>().Any(form=>form.Modal))return;
+      Merge(text,prompt=>DialogResult.Cancel);
+     }
      remoteChanges=HasUpdates(text);RefreshSync();
     }
    }
@@ -172,7 +177,7 @@ partial class App {
     if(j==index||rows[j]==null||!rows[j].SequenceEqual(previous)||links.Elements().Any(x=>(int)x.Attribute("i")==j))continue;
     replaced.Add(rows[j]);rows[j]=removed?null:values;indices.Add(j);
    }
-   ImportChanges(link,payload,rev,previous,values,previous==null?"":OrgType(previous),kind);
+   if(canDelete)ImportChanges(link,payload,rev,previous,values,previous==null?"":OrgType(previous),kind);
    if(index==rows.Count)rows.Add(removed?null:values);
    else{replaced.Add(rows[index]);rows[index]=removed?null:values;}
    link.SetAttributeValue("rev",rev);link.SetAttributeValue("pending",null);

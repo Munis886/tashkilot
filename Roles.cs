@@ -40,20 +40,95 @@ partial class App {
     new XAttribute("who",ev.who),new XAttribute("title",ev.title),ev.detail));
   return xml;
  }
+ class Draft {
+  public string id{get;set;} public string rev{get;set;} public string @base{get;set;}
+  public string[] values{get;set;} public string[] old{get;set;}
+  public string kind{get;set;} public string oldKind{get;set;} public bool remove{get;set;}
+ }
+ bool online,uploading,submitting;
+ async Task SyncCycle(){
+  if(accessBusy||uploading||IsDisposed)return;
+  await RefreshAccess();
+  if(IsDisposed||!online)return;
+  if(!submitting)await UploadDrafts(item=>SendJson("?submit=1",item));
+  if(!IsDisposed)CheckData();
+ }
+ static string LocalPrefix{get{return testing?pathHistory+".test":UserFile+"."+Digest(Encoding.UTF8.GetBytes(credential));}}
+ static string DraftPath{get{return LocalPrefix+".drafts";}}
+ static void WriteProtected(string path,string text){
+  var bytes=ProtectedData.Protect(Encoding.UTF8.GetBytes(text),null,DataProtectionScope.CurrentUser);
+  string tmp=path+"."+NewId()+".tmp";
+  try{
+   File.WriteAllBytes(tmp,bytes);
+   if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);
+  }finally{if(File.Exists(tmp))File.Delete(tmp);}
+ }
+ static Draft[] Drafts(){
+  if(!File.Exists(DraftPath))return new Draft[0];
+  var bytes=ProtectedData.Unprotect(File.ReadAllBytes(DraftPath),null,DataProtectionScope.CurrentUser);
+  return json.Deserialize<Draft[]>(Encoding.UTF8.GetString(bytes));
+ }
+ static void StoreDraft(Draft item,string replaceId){
+  var list=Drafts().Where(x=>x.id!=item.id&&x.id!=replaceId).ToList();
+  list.Add(item);
+  WriteProtected(DraftPath,json.Serialize(list));
+ }
+ static void ForgetDraft(string rev){
+  var list=Drafts().Where(x=>x.rev!=rev).ToArray();
+  if(list.Length==0)File.Delete(DraftPath);
+  else WriteProtected(DraftPath,json.Serialize(list));
+ }
+ static bool Temporary(WebException ex){
+  var response=ex.Response as HttpWebResponse;
+  return response==null||(int)response.StatusCode>=500||(int)response.StatusCode==408||(int)response.StatusCode==429;
+ }
+ async Task UploadDrafts(Func<Draft,Task<string>> send){
+  if(uploading||!online||!canEdit||IsDisposed)return;
+  uploading=true;
+  try{
+   foreach(var item in Drafts()){
+    if(!online||!canEdit||IsDisposed)break;
+    if(!Drafts().Any(x=>x.rev==item.rev))continue;
+    try{
+     string answer=await send(item);
+     if(answer!="pending"&&answer!="ok")break;
+     ForgetDraft(item.rev);
+     if(!IsDisposed)status.Text=answer=="pending"?"Oflayn tahrir administrator tasdig‘iga yuborildi.":"Oflayn tahrir serverga yuborildi.";
+    }catch(WebException ex){
+     if(Temporary(ex)){online=false;break;}
+     if(!IsDisposed)status.Text=item.values[1]+" · "+RequestError(ex);
+    }
+   }
+  }catch(Exception){if(!IsDisposed)status.Text="Oflayn tahrirlar navbatini tekshirib bo‘lmadi.";}
+  finally{uploading=false;}
+ }
  async Task RefreshAccess(){
   if(testing||accessBusy||IsDisposed)return;
   accessBusy=true;
+  bool wasAdmin=canDelete;
   try{
    using(var c=SyncClient()){
     var me=json.Deserialize<Profile>(await c.DownloadStringTaskAsync(endpoint+"?me=1&t="+DateTime.UtcNow.Ticks));
     if(IsDisposed)return;
     canDelete=me.admin;canEdit=me.admin||me.role=="normal"||me.role=="permanent";
+    online=true;
+    try{
+     string access=canEdit?"edit":"view";
+     if(ReadProfile(LocalPrefix+".access")!=access)WriteProtected(LocalPrefix+".access",access);
+    }catch(IOException){}
     roleLabel=me.admin?"Administrator":me.role=="normal"?"Oddiy foydalanuvchi":me.role=="permanent"?"Doimiy ruxsat":"Faqat ko‘rish va nusxalash";
    }
-  }catch(Exception){canEdit=canDelete=false;roleLabel="Oflayn · faqat ko‘rish va nusxalash";}
+  }catch(Exception ex){
+   online=canDelete=canEdit=false;
+   if(ex is WebException&&Temporary((WebException)ex)){
+    try{canEdit=ReadProfile(LocalPrefix+".access")=="edit";}catch(IOException){}
+   }
+   roleLabel=canEdit?"Oflayn · tahrirlar qurilmada saqlanadi":"Faqat ko‘rish va nusxalash";
+  }
   finally{
    accessBusy=false;
    if(!IsDisposed){
+    if(wasAdmin!=canDelete)RefreshNotices();
     requests.Visible=canDelete;edit.Enabled=canEdit;
     SetWindowTitle();
    }
@@ -81,7 +156,7 @@ partial class App {
    return await c.UploadStringTaskAsync(endpoint+suffix,"POST",json.Serialize(item));
   }
  }
- async Task<string> SubmitRecord(string[] old,string[] values,string kind){
+ async Task<string> SubmitRecord(string[] old,string[] values,string kind,Draft draft=null){
   bool add=old[1]=="",remove=values==null;
   if(!canEdit||(remove&&!canDelete))throw new Exception("Bu amal uchun ruxsat yo‘q.");
   if(add&&data.Any(a=>a!=null&&(values[0]!=""?a[0]==values[0]:Norm(a[1])==Norm(values[1]))))throw new Exception("Tashkilot ro‘yxatda mavjud.");
@@ -91,11 +166,33 @@ partial class App {
   QueueRow(links,index,values,kind);
   var link=links.Elements().First(x=>(int)x.Attribute("i")==index);
   var rev=NewId();
-  var answer=await SendJson("?submit=1",new {id=(string)link.Attribute("id"),@base=(string)link.Attribute("rev"),rev,
-   values=values??old,kind=kind??"",old=add?new string[0]:old,oldKind=add?"":OrgType(old),remove});
+  var item=new Draft{id=(string)link.Attribute("id"),@base=(string)link.Attribute("rev"),rev=rev,
+   values=values??old,kind=kind??"",old=add?new string[0]:old,oldKind=add?"":OrgType(old),remove=remove};
+  if(draft==null&&!remove&&Drafts().Any(x=>x.id==item.id))
+   throw new Exception("Bu tashkilotning yuborilmagan tahriri bor. [Navbat] belgisidagi yozuvni tanlang.");
+  if(draft!=null&&!add&&draft.@base!=item.@base){
+   if(MessageBox.Show("Serverdagi yozuv o‘zgargan. Hozirgi qiymatlar:\n"+String.Join("  ",old)+"\n"+item.oldKind+
+    "\nTahriringiz shu yozuv o‘rniga yuborilsinmi?","Tahrirni tekshiring",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
+    throw new Exception("Tahrir navbatda qoldi.");
+  }
+  if(draft!=null&&add&&draft.values[0]==values[0])item.id=draft.id;
+  string answer=null;
+  if(online||remove){
+   submitting=true;
+   try{answer=await SendJson("?submit=1",item);}
+   catch(WebException ex){if(remove||!Temporary(ex))throw;online=false;}
+   finally{submitting=false;}
+  }
+  if(answer==null){
+   StoreDraft(item,draft==null?null:draft.id);
+   return "offline";
+  }
+  if(answer=="ok"||answer=="pending"){
+   foreach(var prior in Drafts().Where(x=>x.id==item.id||draft!=null&&draft.id==x.id))ForgetDraft(prior.rev);
+  }
   if(answer=="pending")return answer;
   if(answer!="ok")throw new Exception("Saqlash tasdiqlanmadi.");
-  SaveRecord(old,values,kind,rev,(string)link.Attribute("id"));
+  SaveRecord(old,values,kind,rev,item.id);
   return answer;
  }
  void ReviewRequests(object sender,EventArgs args){

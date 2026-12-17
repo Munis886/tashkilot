@@ -274,8 +274,14 @@ partial class App:Form,IMessageFilter {
   VisibleChanged+=delegate{PositionUpdate();};
   
   updateTimer.Tick+=delegate{CheckRelease();};
-  syncTimer.Tick+=async delegate{await RefreshAccess();CheckData();};
-  Shown+=async delegate{if(!testing){edit.Enabled=false;CheckRelease();updateTimer.Start();await RefreshAccess();CheckData();syncTimer.Start();}};
+  syncTimer.Tick+=async delegate{await SyncCycle();};
+  Shown+=async delegate{
+   if(testing)return;
+   edit.Enabled=false;
+   try{edit.Enabled=canEdit=ReadProfile(LocalPrefix+".access")=="edit";}catch(IOException){}
+   CheckRelease();updateTimer.Start();syncTimer.Start();
+   await SyncCycle();
+  };
   Disposed+=delegate{syncTimer.Dispose();updateTimer.Dispose();captionHost.Dispose();};
   scroll.SetBounds(1126,207,21,462);
   scroll.Anchor=AnchorStyles.Right|AnchorStyles.Top|AnchorStyles.Bottom;
@@ -420,6 +426,8 @@ partial class App:Form,IMessageFilter {
    var notice=new Label{Left=370,Top=529,Width=558,Height=28,ForeColor=teal,Text="Chap tomondan tashkilotni tanlang."};
    d.Controls.AddRange(new Control[]{query,results,info,org,inn,plus,table,notice,save});
    string[] current=null;
+   Draft selected=null;
+   var queued=new Dictionary<string[],Draft>();
    Func<string[]> collect=()=>{
     table.EndEdit();
     var values=new List<string>{inn.Text.Trim(),org.Text.Trim()};
@@ -430,20 +438,30 @@ partial class App:Form,IMessageFilter {
     if(values.Count==2)values.AddRange(new[]{"","",""});
     return values.ToArray();
    };
-   Func<bool> clean=()=>current==null||(current.SequenceEqual(collect())&&kind.Text.Trim()==OrgType(current));
+   Func<bool> clean=()=>current==null||(current.SequenceEqual(collect())&&kind.Text.Trim()==(selected==null?OrgType(current):selected.kind));
    Func<bool> leave=()=>clean()||MessageBox.Show(d,"Saqlanmagan o‘zgarishlardan voz kechilsinmi?","Tahrirlash",MessageBoxButtons.YesNo)==DialogResult.Yes;
    Action<string[]> show=a=>{
+    selected=null;
+    if(a!=null)queued.TryGetValue(a,out selected);
     current=a;org.Enabled=inn.Enabled=table.Enabled=plus.Enabled=save.Enabled=remove.Enabled=a!=null;
-    remove.Visible=canDelete||testing;
-    kind.Enabled=a!=null;kind.Text=a==null?"":OrgType(a);
+    remove.Visible=selected==null&&(canDelete||testing);
+    kind.Enabled=a!=null;kind.Text=a==null?"":selected==null?OrgType(a):selected.kind;
     org.Text=a==null?"":a[1];inn.Text=a==null?"":a[0];table.Rows.Clear();
     if(a!=null)for(int i=2;i<a.Length;i+=3)table.Rows.Add(a[i],a[i+1],a[i+2]);
-    notice.Text=a==null?"Chap tomondan tashkilotni tanlang.":shared?(canDelete||roleLabel=="Doimiy ruxsat"?"O‘zgarishlar tasdiqsiz saqlanadi.":"Saqlash orqali administratorga so‘rov yuboriladi."):"Alohida Excel fayli. Asosiy ro‘yxatga qayting.";
+    notice.Text=a==null?"Chap tomondan tashkilotni tanlang.":selected!=null?"Qurilmada saqlangan tahrir.":!online?"Oflayn · internet qaytgach avtomatik yuboriladi.":shared?(canDelete||roleLabel=="Doimiy ruxsat"?"O‘zgarishlar tasdiqsiz saqlanadi.":"Saqlash orqali administratorga so‘rov yuboriladi."):"Alohida Excel fayli. Asosiy ro‘yxatga qayting.";
    };
    var found=new List<string[]>();bool busy=false;
    Action refresh=()=>{
     busy=true;results.BeginUpdate();results.Items.Clear();found=SearchEditor(query.Text).ToList();
-    foreach(var a in found)results.Items.Add(a[0]+"   "+a[1]+"   "+a[2]);
+    queued.Clear();
+    try{
+     foreach(var draft in Drafts()){
+      if(query.Text.Trim()!=""&&!Norm(String.Join(" ",draft.values)).Contains(Norm(query.Text)))continue;
+      queued[draft.values]=draft;
+      found.Insert(0,draft.values);
+     }
+    }catch(Exception){notice.Text="Oflayn tahrirlarni o‘qib bo‘lmadi.";}
+    foreach(var a in found)results.Items.Add((queued.ContainsKey(a)?"[Navbat] ":"")+a[0]+"   "+a[1]+"   "+a[2]);
     results.EndUpdate();busy=false;info.Text="Topildi   "+found.Count;
    };
    query.TextChanged+=delegate{if(current!=null&&clean())show(null);refresh();};
@@ -468,16 +486,30 @@ partial class App:Form,IMessageFilter {
     if(Norm(v[1])==""){MessageBox.Show(d,"Tashkilot nomini kiriting.");return;}
     if(v[0]!=current[0]&&v[0]!=""&&!Regex.IsMatch(v[0],@"^[0-9]{9}$")){MessageBox.Show(d,"INN 9 ta raqamdan iborat bo‘lishi kerak.");return;}
     try{
-     if(!testing&&!clean()){
+     if(!testing&&(!clean()||selected!=null)){
       if(!shared){MessageBox.Show(d,"Tahrirlash uchun asosiy ro‘yxatni oching.");return;}
       d.Enabled=false;
       try{
-       string answer=await SubmitRecord(current,v,kind.Text.Trim());
+       if(uploading)throw new Exception("Tahrirlar yuborilmoqda. Birozdan so‘ng qayta saqlang.");
+       var original=current;
+       if(selected!=null){
+        if(!Drafts().Any(x=>x.rev==selected.rev))throw new Exception("Bu tahrir navbatdan chiqdi. Tahrirlash oynasini qayta oching.");
+        if(selected.old.Length==0)original=new[]{"","","","",""};
+        else{
+         var row=syncState.Elements("link").FirstOrDefault(x=>(string)x.Attribute("id")==selected.id);
+         original=row==null?selected.old:data[(int)row.Attribute("i")];
+         if(original==null)throw new Exception("Tashkilot o‘chirilgan. Tahrir qurilmada qoldi.");
+        }
+       }
+       string answer=await SubmitRecord(original,v,kind.Text.Trim(),selected);
+       if(answer=="offline"){
+        show(null);refresh();notice.Text="Qurilmada saqlandi. Internet qaytgach yuboriladi.";return;
+       }
        if(answer=="pending"){
         show(null);refresh();notice.Text="So‘rov yuborildi. Administrator tasdig‘ini kuting.";return;
        }
        show(v);refresh();busy=true;results.SelectedIndex=found.IndexOf(v);busy=false;
-       notice.Text="Saqlandi. GitHub orqali tarqatish navbatida.";return;
+       notice.Text="O‘zgarishlar saqlandi.";return;
       }finally{d.Enabled=true;}
      }
      if(testing&&!clean())SaveRecord(current,v,kind.Text.Trim());
@@ -507,7 +539,7 @@ partial class App:Form,IMessageFilter {
     commit(null,EventArgs.Empty);return;
    }
    d.FormClosing+=(o,args)=>{if(!leave())args.Cancel=true;};
-   show(null);
+   show(null);refresh();
    if(matches.Count>0){
     var active=matches[activeIndex];query.Text=active[0]!=""?active[0]:active[1];
     results.SelectedIndex=found.IndexOf(active);
@@ -1034,6 +1066,33 @@ partial class App:Form,IMessageFilter {
     using(var sender=new App()){
      userName="Munis";
      var sample=new[]{"999999987","Sinov tashkiloti","Sinovchi","123","Sinov"};
+     sender.canEdit=true;
+     var empty=new[]{"","","","",""};
+     ok &= sender.SubmitRecord(empty,sample,"MTT").Result=="offline";
+     var draft=Drafts().Single();
+     ok &= !File.ReadAllText(DraftPath).Contains("Sinovchi")&&!sender.SearchEditor(sample[0]).Any();
+     using(var resumed=new App()){
+      resumed.online=resumed.canEdit=true;
+      resumed.UploadDrafts(x=>{throw new WebException();}).Wait();
+      ok &= Drafts().Single().rev==draft.rev;
+      resumed.online=true;
+      resumed.UploadDrafts(x=>System.Threading.Tasks.Task.FromResult(x.rev==draft.rev&&x.values.SequenceEqual(sample)?"pending":"invalid")).Wait();
+      ok &= !File.Exists(DraftPath)&&!resumed.SearchEditor(sample[0]).Any();
+     }
+     var existing=sender.data.First(x=>x!=null&&x[1]!="");
+     var modified=(string[])existing.Clone();modified[1]="Offline test";
+     ok &= sender.SubmitRecord(existing,modified,"MTT").Result=="offline";
+     var queuedEdit=Drafts().Single();
+     ok &= queuedEdit.old.SequenceEqual(existing)&&queuedEdit.id.StartsWith("b");
+     modified[1]="Offline revision";
+     ok &= sender.SubmitRecord(existing,modified,"MTT",queuedEdit).Result=="offline";
+     ok &= Drafts().Single().values[1]=="Offline revision"&&existing[1]!=modified[1];
+     sender.online=true;sender.canEdit=false;
+     sender.UploadDrafts(x=>System.Threading.Tasks.Task.FromResult("ok")).Wait();
+     ok &= File.Exists(DraftPath);
+     sender.canEdit=true;
+     sender.UploadDrafts(x=>System.Threading.Tasks.Task.FromResult("ok")).Wait();
+     ok &= !File.Exists(DraftPath);
      sender.SaveRecord(new[]{"","","","",""},sample,"MTT");
      ok &= sender.Pending();
      var link=sender.syncState.Elements().Last();
@@ -1046,6 +1105,7 @@ partial class App:Form,IMessageFilter {
      string orig=pathHistory;
      pathHistory=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".xml");
      using(var client=new App()){
+      client.canDelete=true;
       int before=client.UnreadCount;
       ok &= before==1&&client.inbox[0].Value.Length>0;
       ok &= client.HasUpdates(id+"|"+rev);
@@ -1053,7 +1113,11 @@ partial class App:Form,IMessageFilter {
       ok &= client.UnreadCount==before+1&&client.inbox.Any(n=>(string)n.Attribute("who")=="Munis"&&n.Value.Contains("Sinovchi"));
       client.MarkRead();ok &= client.UnreadCount==0;
       ok &= !File.ReadAllText(client.editsPath).Contains("Munis");
-      using(var reopened=new App())ok &= reopened.UnreadCount==0&&reopened.inbox.Count==before+1;
+      using(var reopened=new App()){
+       ok &= reopened.UnreadCount==0&&reopened.inbox.Count==before;
+       reopened.canDelete=true;reopened.RefreshNotices();
+       ok &= reopened.UnreadCount==0&&reopened.inbox.Count==before+1;
+      }
       var changedSample=(string[])sample.Clone();changedSample[3]="789";
       string r1=NewId(),r2=NewId();
       link.Add(DescribeChange(r1,"Ali",sample,changedSample,"MTT","MTT"));

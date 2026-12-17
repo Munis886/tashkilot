@@ -100,7 +100,7 @@ partial class App {
    }
   }
   inbox.Reverse();
-  inbox.AddRange(syncState.Elements("link").Elements("notice").OrderByDescending(Stamp));
+  if(canDelete)inbox.AddRange(syncState.Elements("link").Elements("notice").OrderByDescending(Stamp));
   UpdateBadge();
  }
  void UpdateBadge(){
