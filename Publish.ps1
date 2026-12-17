@@ -47,8 +47,24 @@ Write-Host "GitHub main $sha"
 Write-Host 'Waiting for automatic Netlify deployment...'
 $url='https://f95023c31890.netlify.app/'
 $web=New-Object Net.WebClient
+function Get-DeployError([string]$commit) {
+    # Optional diagnostic only. Publishing always goes through GitHub.
+    try {
+        $config=Get-Content (Join-Path $env:APPDATA 'netlify\Config\config.json') -Raw | ConvertFrom-Json
+        $token=$config.users.($config.userId).auth.token
+        if (!$token) {return}
+        $headers=@{Authorization="Bearer $token"}
+        $deploys=Invoke-RestMethod 'https://api.netlify.com/api/v1/sites/22b0e5d7-e7c4-4885-bc60-f95023c31890/deploys?per_page=5' -Headers $headers -TimeoutSec 8
+        $latest=$deploys | Where-Object commit_ref -eq $commit | Select-Object -First 1
+        if ($latest.state -eq 'error') {return "Netlify: $($latest.error_message)"}
+    } catch {return}
+}
 for ($i=0;$i -lt 48;$i++) {
     Start-Sleep -Seconds 5
+    if ($i % 4 -eq 0) {
+        $failure=Get-DeployError $sha
+        if ($failure) {throw "GitHub push succeeded ($sha). $failure. Check https://app.netlify.com/projects/f95023c31890/deploys"}
+    }
     try {
         if ($web.DownloadString($url+'deploy.txt?t='+[DateTime]::UtcNow.Ticks).Trim() -ne $sha) {continue}
         if ($web.DownloadString($url+'release.txt').Trim() -ne ($release -join '|')) {continue}
