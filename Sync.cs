@@ -139,7 +139,7 @@ partial class App {
   var indices=new HashSet<int>(changed);
   var next=new Dictionary<string,string>(types);
   var links=new XElement(syncState);
-  var replaced=new List<string[]>();
+  int historyIndex=-1;
   int count=0;
   foreach(string line in response.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)){
    string[] parts=line.Trim().Split('|');
@@ -175,16 +175,23 @@ partial class App {
    var previous=index<rows.Count?rows[index]:null;
    if(previous!=null)for(int j=0;j<rows.Count;j++){
     if(j==index||rows[j]==null||!rows[j].SequenceEqual(previous)||links.Elements().Any(x=>(int)x.Attribute("i")==j))continue;
-    replaced.Add(rows[j]);rows[j]=removed?null:values;indices.Add(j);
+    rows[j]=removed?null:values;indices.Add(j);
    }
    if(canDelete)ImportChanges(link,payload,rev,previous,values,previous==null?"":OrgType(previous),kind);
    if(index==rows.Count)rows.Add(removed?null:values);
-   else{replaced.Add(rows[index]);rows[index]=removed?null:values;}
+   else{
+    if(previous!=null&&history.Count>0&&history[0].SequenceEqual(previous))historyIndex=index;
+    rows[index]=removed?null:values;
+   }
    link.SetAttributeValue("rev",rev);link.SetAttributeValue("pending",null);
    if(!removed)next[TypeKey(values)]=kind;indices.Add(index);count++;
   }
   Persist(rows,indices,next,links);
-  if(history.RemoveAll(a=>replaced.Any(b=>a.SequenceEqual(b)))>0)SaveHistory();
+  if(historyIndex>=0){
+   history.Clear();
+   if(rows[historyIndex]!=null)history.Add(rows[historyIndex]);
+   SaveHistory();
+  }
   Filter();return count;
  }
  async void SyncClick(object sender,EventArgs args){

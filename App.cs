@@ -107,7 +107,6 @@ partial class App:Form,IMessageFilter {
  bool browsing;
  int savedIndex;
  int savedPage;
- Timer viewed=new Timer{Interval=600};
  static string pathHistory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tashkilotlar","Tarix.xml");
  Font titleFont=new Font("Segoe UI",17,FontStyle.Bold), keyFont=new Font("Segoe UI",11,FontStyle.Bold),valueFont=new Font("Segoe UI",16,FontStyle.Bold);
  Label count=new Label();
@@ -222,8 +221,6 @@ partial class App:Form,IMessageFilter {
   var heading=Caption("Tashkilotlar",22,20,175,45);
   heading.Font=new Font("Segoe UI",19,FontStyle.Bold);
   SetupBell();
-  ActionButton("Excel faylini ochish",600,26,170,OpenFile);
-  ActionButton("Asosiy ro‘yxat",782,26,147,delegate{LoadData(null);});
   ActionButton("Sozlamalar",285,26,140,Settings);
   int[] left={24,168,415,607}, widths={132,235,180,200};
   Caption("Tashkilot turi",491,162,111,32);
@@ -243,13 +240,13 @@ partial class App:Form,IMessageFilter {
   mode.SetBounds(340,165,140,30);mode.DropDownStyle=ComboBoxStyle.DropDownList;
   mode.Items.AddRange(new[]{"Asl nusxa","Lotin","Кирилл"});mode.SelectedIndex=0;
   Controls.Add(mode);mode.SelectedIndexChanged+=delegate{RenderCards();};
-  status=Caption("",285,64,460,24);
-  requests=ActionButton("So‘rovlar",752,63,177,ReviewRequests);
-  requests.Height=27;requests.Visible=false;
+  status=Caption("",285,64,644,24);
+  requests=ActionButton("So‘rovlar",600,26,150,ReviewRequests);
+  requests.Visible=false;
   historyButton=ActionButton("Tarix",801,161,127,delegate{ToggleHistory();});
   edit=ActionButton("Tahrirlash",438,26,150,EditRecord);
   erase=ActionButton("Tarixni tozalash",438,26,150,delegate{
-   if(MessageBox.Show("Tarixdagi barcha yozuvlar o‘chirilsinmi?","Tarix",MessageBoxButtons.YesNo)==DialogResult.Yes){
+   if(MessageBox.Show("Tarixdagi yozuv o‘chirilsinmi?","Tarix",MessageBoxButtons.YesNo)==DialogResult.Yes){
     history.Clear();RenderCards();SaveHistory();
    }
   });
@@ -272,7 +269,6 @@ partial class App:Form,IMessageFilter {
   LocationChanged+=delegate{PositionUpdate();};
   SizeChanged+=delegate{PositionUpdate();};
   VisibleChanged+=delegate{PositionUpdate();};
-  
   updateTimer.Tick+=delegate{CheckRelease();};
   syncTimer.Tick+=async delegate{await SyncCycle();};
   Shown+=async delegate{
@@ -290,7 +286,6 @@ partial class App:Form,IMessageFilter {
   board.Paint+=DrawPages;
   board.MouseClick+=ClickPage;
   board.MouseMove+=(sender,e)=>{int i;var cell=Hit(e.Location,out i);board.Cursor=cell!=null&&cell.Value!=""?Cursors.Hand:Cursors.Default;};
-  viewed.Tick+=delegate{Remember();};
   ReadHistory();
   board.SetBounds(16,207,1104,462);
   board.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
@@ -299,14 +294,9 @@ partial class App:Form,IMessageFilter {
   StyleWindow(this);LoadData(null);
   board.SizeChanged+=delegate{RenderCards();};
   Shown+=delegate{Application.AddMessageFilter(this);q[0].Focus();};
-  FormClosed+=delegate{Application.RemoveMessageFilter(this);Remember();viewed.Dispose();};
+  FormClosed+=delegate{Application.RemoveMessageFilter(this);};
  }
- void ClearFields(){Remember();browsing=false;typeFilter.SelectedIndex=0;foreach(var t in q)t.Clear();Filter();q[0].Focus();}
- void OpenFile(object sender,EventArgs e){
-  using(var d=new OpenFileDialog{Filter="Excel (*.xlsx)|*.xlsx"}){
-   if(d.ShowDialog()==DialogResult.OK)try{LoadData(d.FileName);}catch(Exception ex){MessageBox.Show("Excel faylini o‘qib bo‘lmadi. "+ex.Message);}
-  }
- }
+ void ClearFields(){browsing=false;typeFilter.SelectedIndex=0;foreach(var t in q)t.Clear();Filter();q[0].Focus();}
  void LoadData(string path){
   List<string[]> loaded;
   string file;
@@ -404,7 +394,6 @@ partial class App:Form,IMessageFilter {
  bool editorTest;
  void EditRecord(object sender,EventArgs e){
   if(!testing&&!canEdit)return;
-  viewed.Stop();
   using(var d=new Form{Text="Ma’lumotlarni tahrirlash",StartPosition=FormStartPosition.CenterParent,Font=Font,BackColor=BackColor,ClientSize=new Size(950,558),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
    Action<string,int,int,int> label=(v,x,y,w)=>d.Controls.Add(new Label{Text=v,Left=x,Top=y,Width=w,Height=24,ForeColor=navy});
    label("INN, tashkilot yoki foydalanuvchi nomi",18,18,340);
@@ -673,7 +662,7 @@ partial class App:Form,IMessageFilter {
   if(values==null){
    Filter();SaveHistory();status.Text="Tashkilot o‘chirildi.";return;
   }
-  history.Insert(0,values);
+  history.Clear();history.Add(values);
   Filter();
   if(!matches.Contains(values)){
    foreach(var t in q)t.Clear();
@@ -688,7 +677,7 @@ partial class App:Form,IMessageFilter {
   if(phone.StartsWith("00998"))phone=phone.Substring(2);
   if(phone==""&&q[3].Text.Any(char.IsLetter))phone="invalid";
   var words=Regex.Split(q[1].Text,@"\s+").Select(Norm).ToArray();
-    viewed.Stop();browsing=false;matches.Clear();
+    browsing=false;matches.Clear();
   var unique=new HashSet<string>();
   {
    foreach(var a in data){
@@ -709,7 +698,7 @@ partial class App:Form,IMessageFilter {
  }
  void ReadHistory(){
   try{
-   if(File.Exists(pathHistory))history=XElement.Load(pathHistory).Elements("item").Select(x=>x.Elements("v").Select(v=>v.Value).ToArray()).Select(Upgrade).Where(a=>a.Length>=5&&(a.Length-2)%3==0).ToList();
+   if(File.Exists(pathHistory))history=XElement.Load(pathHistory).Elements("item").Select(x=>x.Elements("v").Select(v=>v.Value).ToArray()).Select(Upgrade).Where(a=>a.Length>=5&&(a.Length-2)%3==0).Take(1).ToList();
   }catch{status.Text="Tarixni o‘qib bo‘lmadi.";}
  }
  void SaveHistory(){
@@ -718,22 +707,20 @@ partial class App:Form,IMessageFilter {
    new XElement("history",history.Select(a=>new XElement("item",a.Select(v=>new XElement("v",v))))).Save(pathHistory);
   }catch{status.Text="Tarix saqlanmadi.";}
  }
- void Remember(bool clicked=false){
-  viewed.Stop();
-  if(browsing||matches.Count<=activeIndex||(!clicked&&q.All(t=>t.Text.Trim()=="")))return;
+ void Remember(){
+  if(browsing||matches.Count<=activeIndex)return;
   var item=matches[activeIndex];
   if(history.Count>0&&history[0].SequenceEqual(item))return;
-  history.RemoveAll(a=>a.SequenceEqual(item));history.Insert(0,item);SaveHistory();
+  history.Clear();history.Add(item);SaveHistory();
  }
  void ToggleHistory(){
-  if(!browsing){Remember();savedIndex=scroll.Value;savedPage=activeIndex;}
+  if(!browsing){savedIndex=scroll.Value;savedPage=activeIndex;}
   browsing=!browsing;
   RenderCards(browsing?0:savedIndex);
   if(!browsing&&savedPage<pages.Count)SelectPage(savedPage);
  }
  void RenderCards(int position=-1){
   if(position<0)position=scroll.Value;
-  viewed.Stop();
   var items=browsing?history:matches;
   historyButton.Text=browsing?"Qidiruvga qaytish":"Tarix";
   edit.Visible=!browsing&&shared;
@@ -798,10 +785,9 @@ partial class App:Form,IMessageFilter {
   SelectPage(i);
  }
  void SelectPage(int index){
-  viewed.Stop();activeIndex=index;
+  activeIndex=index;
   count.Text=pages.Count==0?(browsing?"Tarix bo‘sh":"Tashkilot topilmadi"):
    (browsing?"Tarix   ":"Natija   ")+(index+1)+" / "+pages.Count;
-  if(!browsing&&pages.Count>0&&q.Any(t=>t.Text.Trim()!=""))viewed.Start();
   board.Invalidate();
  }
  void Scrolled(){
@@ -841,7 +827,7 @@ partial class App:Form,IMessageFilter {
   if(e.Button!=MouseButtons.Left)return;
   int i;var cell=Hit(e.Location,out i);
   if(i<0||e.Y+scroll.Value>=pages[i].Top+pages[i].Height)return;
-  SelectPage(i);Remember(true);
+  SelectPage(i);Remember();
   if(cell==null||cell.Value=="")return;
   try{Clipboard.SetText(cell.Value);status.Text="Nusxalandi ✓";}
   catch{status.Text="Nusxa olinmadi. Qayta bosing.";}
@@ -1095,13 +1081,13 @@ partial class App:Form,IMessageFilter {
     int total=f.matches.Count;
     ok &= total==2 && f.pages.Count==2 && f.pages[0].Cells.Count==5;
     f.Remember();f.GoTo(1);f.Remember();f.ToggleHistory();
-    ok &= f.history.Count==2&&f.history[0].SequenceEqual(f.matches[1]);
+    ok &= f.pages.Count==1&&f.history.Count==1&&f.history[0].SequenceEqual(f.matches[1]);
     f.ToggleHistory();ok &= f.pages.Count==2&&f.activeIndex==1;
     f.ClearFields();ok &= f.pages.Count>400;
     f.q[1].Text="urganch";int many=f.matches.Count;
     f.scroll.Value=f.Limit;ok &= many>8 && f.activeIndex==many-1;
     f.ClearFields();f.q[2].Text="отабаева";ok &= f.matches.Count==1;
-    using(var other=new App()){other.ToggleHistory();ok &= !other.dark&&other.history.Count==3&&other.pages.Count==3;}
+    using(var other=new App()){other.ToggleHistory();ok &= !other.dark&&other.history.Count==1&&other.pages.Count==1&&other.history[0].SequenceEqual(f.history[0]);}
     f.ClearFields();f.q[0].Text="310610708";
     var v=new[]{"123456789","Sinov & tashkilot","Sinovchi","+998 90 000 00 00","Direktor","Ikkinchi ism","998901234567","Hisobchi"};
     f.SaveRecord(f.matches[0],v,"Sinov turi");

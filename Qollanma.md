@@ -14,7 +14,7 @@ Tahrirlash oynasida “Yangi tashkilot” orqali yozuv qo‘shiladi. Dastur asos
 
 Bir yozuv ikki joyda tahrirlansa, dastur ikkala nusxani ko‘rsatadi. “Ha” umumiy nusxani qabul qiladi. “Yo‘q” mahalliy nusxani yuboradi. “Bekor qilish” tanlovni keyinga qoldiradi.
 
-Admin o‘chirgan tashkilot yangilanish orqali boshqa nusxalardan ham olib tashlanadi. Alohida ochilgan Excel fayllari, tarix va rang rejimi almashilmaydi. Sinxronlashga qaytish uchun “Asosiy ro‘yxat”ni bosing.
+Admin o‘chirgan tashkilot yangilanish orqali boshqa nusxalardan ham olib tashlanadi. “Tarix”da faqat oxirgi bosilgan yoki tahrirlab saqlangan tashkilot ko‘rinadi. Qidirish va ro‘yxatni aylantirish tanlovni o‘zgartirmaydi. Tarix va rang rejimi har bir qurilmada alohida saqlanadi.
 
 ## Yangi versiyani chiqarish
 
