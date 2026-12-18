@@ -36,11 +36,33 @@ $('form').onsubmit=async e=>{
 const admin=$('#admin'), access=$('#access'), message=$('#message'), directory=$('#directory');
 let session='',pending,expiry;
 function logout(){
+ $('#invite').value='';$('#issued').hidden=true;$('#inviteStatus').textContent='';
+ $('#generate').disabled=false;
  clearTimeout(expiry);
  pending?.abort(); session=''; access.reset();
  $('#requests').replaceChildren();directory.hidden=true;access.hidden=false;
  $('#admin tbody').replaceChildren();message.textContent='';
 }
+$('#generate').onclick=async()=>{
+ const signal=pending.signal, status=$('#inviteStatus');
+ $('#generate').disabled=true;$('#issued').hidden=true;$('#invite').value='';
+ $('#copyInvite').textContent='Nusxalash';status.textContent='Token yaratilmoqda…';
+ try{
+  const res=await fetch('/api/records?users=1&invite=1',{method:'POST',cache:'no-store',signal,
+   headers:{Authorization:'Bearer '+session},body:$('#hours').value});
+  if(!res.ok)throw Error();
+  const {token,expires}=await res.json();
+  if(signal.aborted)return;
+  $('#invite').value=token;$('#issued').hidden=false;
+  status.textContent='Toshkent vaqti bilan '+new Date(expires).toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent'})+' gacha amal qiladi.';
+ }catch{if(!signal.aborted)status.textContent='Token yaratilmadi. Qayta urinib ko‘ring.';}
+ finally{$('#generate').disabled=false;}
+};
+$('#copyInvite').onclick=async()=>{
+ const field=$('#invite');
+ try{await navigator.clipboard.writeText(field.value);$('#copyInvite').textContent='Nusxalandi';}
+ catch{field.select();$('#copyInvite').textContent='Ctrl+C ni bosing';}
+};
 async function loadUsers(){
  pending?.abort();
  const req=new AbortController();pending=req;

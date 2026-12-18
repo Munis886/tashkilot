@@ -1005,31 +1005,41 @@ partial class App:Form,IMessageFilter {
  static bool Register(){
   userName=ReadProfile(UserFile);
   if(userName!=null&&(File.Exists(UserFile+".id")||File.Exists(UserFile+".token"))){credential=GetCredential();return true;}
-  using(var d=new Form{Text="Tashkilotlar Plus",ClientSize=new Size(472,322),StartPosition=FormStartPosition.CenterScreen,
+  using(var d=new Form{Text="Tashkilotlar Plus",ClientSize=new Size(472,408),StartPosition=FormStartPosition.CenterScreen,
    FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Color.White,Font=new Font("Segoe UI",10)}){
    var title=new Label{Text="Ro‘yxatdan o‘tish",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=26,Top=20,Width=420,Height=44};
    var label=new Label{Text="Foydalanuvchi nomi",Left=30,Top=80,Width=410,Height=24};
    var input=new TextBox{Left=30,Top=108,Width=412,Font=new Font("Segoe UI",13),MaxLength=50};
-   var info=new Label{Left=30,Top=151,Width=412,Height=50,Text="Ismingiz Vercel’da saqlanadi va faqat administratorga ko‘rinadi. Birinchi kirish uchun internet kerak."};
-   var note=new Label{Left=30,Top=202,Width=412,Height=52,ForeColor=Color.Firebrick};
-   var submit=new Button{Text="Ro‘yxatdan o‘tish",Left=30,Top=258,Width=412,Height=42,BackColor=Color.Teal,ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
-   d.Controls.AddRange(new Control[]{title,label,input,info,note,submit});d.AcceptButton=submit;
+   var tokenLabel=new Label{Text="Administrator bergan token",Left=30,Top=151,Width=412,Height=24};
+   var token=new TextBox{Left=30,Top=178,Width=412,UseSystemPasswordChar=true,MaxLength=128};
+   var info=new Label{Left=30,Top=217,Width=412,Height=64,Text="Internet va token faqat ro‘yxatdan o‘tishda talab qilinadi. Keyingi kirishda shu Windows profilida token so‘ralmaydi."};
+   var note=new Label{Left=30,Top=282,Width=412,Height=56,ForeColor=Color.Firebrick};
+   var submit=new Button{Text="Ro‘yxatdan o‘tish",Left=30,Top=344,Width=412,Height=42,BackColor=Color.Teal,ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
+   d.Controls.AddRange(new Control[]{title,label,input,tokenLabel,token,info,note,submit});d.AcceptButton=submit;
    submit.Click+=async delegate{
     string name=Regex.Replace(input.Text.Trim(),@"\s+"," ").Normalize();
     if(!ValidName(name)){note.Text="2–50 ta belgi kiriting. Nom harf yoki raqam bilan boshlansin.";input.Focus();return;}
-    submit.Enabled=input.Enabled=false;note.Text="Ro‘yxatdan o‘tilmoqda…";
+    string invite=token.Text.Trim();
+    if(!Regex.IsMatch(invite,@"^[A-Za-z0-9_-]{43}$")){note.Text="Administrator bergan tokenni to‘liq kiriting.";token.Focus();return;}
+    submit.Enabled=input.Enabled=token.Enabled=false;note.Text="Ro‘yxatdan o‘tilmoqda…";
     try{
      Directory.CreateDirectory(Path.GetDirectoryName(UserFile));
      string id=credential=GetCredential();
      using(var c=SyncClient()){
-      string answer=await c.UploadStringTaskAsync(endpoint+"?users=1","POST",id+"|"+name);
+      string answer=await c.UploadStringTaskAsync(endpoint+"?users=1","POST",id+"|"+name+"|"+invite);
       if(d.IsDisposed)return;
       if(answer!="registered"){note.Text="Ro‘yxatdan o‘tish tasdiqlanmadi.";return;}
      }
      SaveProfile(UserFile,name);userName=name;d.DialogResult=DialogResult.OK;
-    }catch(WebException){if(!d.IsDisposed)note.Text="Ro‘yxatdan o‘tilmadi. Internetni tekshirib, qayta urinib ko‘ring.";}
+    }catch(WebException ex){
+     var response=ex.Response as HttpWebResponse;
+     int code=response==null?0:(int)response.StatusCode;
+     if(!d.IsDisposed)note.Text=code==410?"Token muddati tugagan. Administratordan yangi token oling.":
+      code==409?"Token ishlatilgan yoki profil allaqachon ro‘yxatdan o‘tgan.":
+      code==403?"Token noto‘g‘ri. Administrator bergan tokenni tekshiring.":"Ro‘yxatdan o‘tilmadi. Ulanishni tekshirib, qayta urinib ko‘ring.";
+    }
     catch(Exception){if(!d.IsDisposed)note.Text="Profilni saqlab bo‘lmadi. Qayta urinib ko‘ring.";}
-    finally{if(!d.IsDisposed)submit.Enabled=input.Enabled=true;}
+    finally{if(!d.IsDisposed)submit.Enabled=input.Enabled=token.Enabled=true;}
    };
    return d.ShowDialog()==DialogResult.OK&&userName!=null;
   }

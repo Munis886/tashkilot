@@ -37,7 +37,7 @@ summary{cursor:pointer;font-weight:650;color:#00685f}
 <input id="key" required type="password" autocomplete="off" placeholder="Maxsus kalitni kiriting">
 <button disabled>↓ &nbsp; Windows uchun yuklab olish</button>
 <output aria-live="polite">Kalitni administratordan oling. 1.2.0 dan eski versiyadan yangilash uchun yangi kalit bilan dasturni qayta yuklang.</output></form></article>
-<footer>Dastlabki kirishda internetga ulanib, foydalanuvchi nomingizni kiriting.</footer>
+<footer>Birinchi kirishda internetga ulanib, ismingiz va administrator bergan ro‘yxatdan o‘tish tokenini kiriting.</footer>
 <details id="admin">
 <summary>Administrator · Foydalanuvchilar</summary>
 <form id="access">
@@ -49,6 +49,18 @@ summary{cursor:pointer;font-weight:650;color:#00685f}
 <div id="directory" hidden>
 <button id="reload" type="button">Yangilash</button>
 <button id="logout" type="button" class="secondary">Chiqish</button>
+<section class="review">
+<h2>Ro‘yxatdan o‘tish tokeni</h2>
+<p class="hint">Bitta token bilan bitta foydalanuvchi ro‘yxatdan o‘tadi. Muddat tugagach, ro‘yxatdan o‘tgan foydalanuvchi ishlashda davom etadi.</p>
+<label for="hours">Amal qilish muddati</label>
+<select id="hours"><option value="1">1 soat</option><option value="3">3 soat</option></select>
+<button type="button" id="generate">Token yaratish</button>
+<div id="issued" hidden>
+<input id="invite" aria-label="Bir martalik token" readonly autocomplete="off">
+<button type="button" class="secondary" id="copyInvite">Nusxalash</button>
+</div>
+<p id="inviteStatus" aria-live="polite"></p>
+</section>
 <h2 id="pendingTitle">Tasdiqlash so‘rovlari</h2>
 <div id="requests"></div>
 <h2>Foydalanuvchi huquqlari</h2>

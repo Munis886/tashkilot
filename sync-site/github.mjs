@@ -59,7 +59,21 @@ function publicProfile(key,id,cipher){
  const person=open(key,cipher);
  return {id:profileKey(id),name:person.name,date:person.date,role:person.role||"normal",admin:person.admin===true};
 }
+import {createHmac,timingSafeEqual} from "node:crypto";
+function inviteTag(key,body){
+ return createHmac("sha256",key).update("registration-v1:").update(body).digest().subarray(0,16);
+}
 export async function profiles(db,req,admin,client){
+ if(new URL(req.url).searchParams.has("invite")){
+  if(!admin||req.method!=="POST")return reply("Denied",403);
+  const hours=await req.text();
+  if(!["1","3"].includes(hours))return reply("Invalid",400);
+  const body=randomBytes(16);
+  const until=Math.floor(Date.now()/1000)+Number(hours)*3600;
+  body.writeUInt32BE(until);
+  const token=Buffer.concat([body,inviteTag(await secret(db),body)]).toString("base64url");
+  return json({token,expires:until*1000});
+ }
  if(req.method==="GET"){
   if(!admin)return reply("Denied",403);
   const data=await db.get("profiles",{type:"json"})||{};
@@ -84,14 +98,23 @@ export async function profiles(db,req,admin,client){
  if(req.method!=="POST"||!client)return reply("Denied",403);
  const parts=(await req.text()).split("|");
  const id=parts[0],name=(parts[1]||"").trim().normalize();
- if(parts.length!==2||!/^[0-9a-f]{32}$/.test(id)||name.length<2||name.length>50||
+ if(parts.length!==3||!/^[0-9a-f]{32}$/.test(id)||name.length<2||name.length>50||
     !/^[\p{L}\p{Nd}][\p{L}\p{M}\p{Nd} ._ʼʻ‘’'-]*$/u.test(name))return reply("Invalid",400);
  const key=await secret(db);
- const value=seal(key,{name,date:new Date().toISOString()});
+ const raw=Buffer.from(parts[2],"base64url");
+ if(raw.length!==32||raw.toString("base64url")!==parts[2]||
+    !timingSafeEqual(raw.subarray(16),inviteTag(key,raw.subarray(0,16))))return reply("Invalid token",403);
+ const invite=createHash("sha256").update(raw).digest("hex");
+ const value=seal(key,{name,date:new Date().toISOString(),invite});
  for(let i=0;i<6;i++){
   const existing=await db.getWithMetadata("profiles",{type:"json"});
   const users=existing?.data||{};
-  if(users[id])return open(key,users[id]).name===name?reply("registered"):reply("conflict",409);
+  if(users[id]){
+   const saved=open(key,users[id]);
+   return saved.name===name&&saved.invite===invite?reply("registered"):reply("conflict",409);
+  }
+  if(Date.now()>=raw.readUInt32BE()*1000)return reply("Expired",410);
+  if(Object.values(users).some(v=>open(key,v).invite===invite))return reply("Used",409);
   users[id]=value;
   const result=await db.set("profiles",JSON.stringify(users),existing?{onlyIfMatch:existing.etag}:{onlyIfNew:true});
   if(result.modified)return reply("registered");

@@ -22,12 +22,29 @@ console.log("Encrypted transfer and concurrent save passed");
 import {profiles} from "./github.mjs";
 const userDB={get:async k=>k==="profiles"?JSON.parse(data[k]):data[k],getWithMetadata:async k=>data[k]?{data:JSON.parse(data[k]),etag:'1'}:null,
  set:async(k,v)=>{data[k]=v;return {modified:true}}};
-const signup=(name,client=true)=>profiles(userDB,new Request(url,{method:"POST",body:"a".repeat(32)+"|"+name}),false,client);
+const issue=(store,hours,admin=true)=>profiles(store,new Request(url+"?invite=1",{method:"POST",body:String(hours)}),admin,!admin);
+assert.equal((await issue(userDB,1,false)).status,403);
+assert.equal((await issue(userDB,2)).status,400);
+const one=await (await issue(userDB,1)).json(),three=await (await issue(userDB,3)).json();
+const signup=(name,client=true,code=one.token,id="a")=>profiles(userDB,new Request(url,{method:"POST",body:id.repeat(32)+"|"+name+"|"+code}),false,client);
+assert.equal((await signup("Test",true,"")).status,403);
+assert.equal((await signup("Test",true,"x".repeat(43))).status,403);
+assert.equal((await profiles(userDB,new Request(url,{method:"POST",body:"d".repeat(32)+"|Test"}),false,true)).status,400);
+const clock=Date.now;
+assert(Math.abs(one.expires-clock()-3600000)<3000&&Math.abs(three.expires-clock()-10800000)<3000);
+try{
+ Date.now=()=>one.expires;
+ assert.equal((await signup("Test")).status,410);
+ Date.now=()=>three.expires;
+ assert.equal((await signup("Test",true,three.token)).status,410);
+}finally{Date.now=clock;}
 assert.equal((await signup("Test",false)).status,403);
 assert.equal((await signup(" ")).status,400);
 assert.equal((await signup("<script>")).status,400);
 for(let i=0;i<2;i++)assert.equal(await (await signup("O‘ktam")).text(),"registered");
 assert(!data.profiles.includes("O‘ktam"));
+assert(!data.profiles.includes(one.token));
+assert.equal((await signup("Other",true,one.token,"f")).status,409);
 assert.equal((await profiles(db,new Request(url),false,true)).status,403);
 const names=await (await profiles(userDB,new Request(url),true,false)).json();
 assert.deepEqual(names.map(u=>u.name),["O‘ktam"]);
@@ -41,7 +58,14 @@ function storeMock(){
 const orgs=storeMock(),reg=storeMock();
 const user="b".repeat(32),boss="c".repeat(32),record="d".repeat(32);
 const req=(path,id,body,method)=>new Request(url+'?'+path,{method:method||(body?'POST':'GET'),headers:{"x-profile":id},body:body?JSON.stringify(body):undefined});
-for(const token of [user,boss])assert.equal((await profiles(reg,new Request(url,{method:'POST',body:token+"|User "+token[0]}),false,true)).status,200);
+for(const token of [user,boss]){
+ const invitation=await (await issue(reg,3)).json();
+ assert.equal((await profiles(reg,new Request(url,{method:'POST',body:token+"|User "+token[0]+"|"+invitation.token}),false,true)).status,200);
+}
+try{
+ Date.now=()=>clock()+86400000;
+ assert.equal((await actions(orgs,reg,req('me',user),false,true)).status,200);
+}finally{Date.now=clock;}
 const directory=await (await profiles(reg,req("users",""),true,false)).json();
 const update=(id,role,admin,root=true)=>profiles(reg,req('users','',{id,role,admin},'PATCH'),root,!root);
 const uid=directory.find(p=>p.name==="User b").id,aid=directory.find(p=>p.name==="User c").id;
