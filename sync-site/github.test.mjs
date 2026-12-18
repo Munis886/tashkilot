@@ -117,3 +117,20 @@ assert.equal((await syncData()).removed,true);
 await update(aid,'normal',false);
 assert.equal((await call('requests',boss)).status,403);
 console.log("Role changes, request review and private notices, synchronization, deletion and revocation passed");
+const manage=(body,method='PATCH',root=true)=>profiles(reg,req('users','',body,method),root,!root);
+const accounts=async()=> (await profiles(reg,req('users',''),true,false)).json();
+assert.equal((await manage({id:uid,blocked:true},'PATCH',false)).status,403);
+assert.equal((await manage({id:uid},'DELETE',false)).status,403);
+assert.equal((await manage({id:uid,blocked:true})).status,200);
+assert.equal((await accounts()).find(p=>p.id===uid).blocked,true);
+for(const path of ['me','versions','requests','submit']){
+ assert.equal((await call(path,user,path==='submit'?change:undefined)).status,423);
+}
+assert.equal((await manage({id:uid,blocked:false})).status,200);
+assert.equal((await (await call('me',user)).json()).role,'permanent');
+assert.equal((await manage({id:uid},'DELETE')).status,200);
+assert.deepEqual((await accounts()).map(p=>p.id),[aid]);
+assert.equal((await call('me',user)).status,410);
+assert.equal((await call('submit',user,change)).status,410);
+assert.equal((await call('me',boss)).status,200);
+console.log('Block, unblock, deletion and administrator-only access passed');

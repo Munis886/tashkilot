@@ -106,6 +106,49 @@ partial class App {
   }catch(Exception){if(!IsDisposed)status.Text="Oflayn tahrirlar navbatini tekshirib bo‘lmadi.";}
   finally{uploading=false;}
  }
+ static int AccessDenial(Exception error){
+  var web=error.GetBaseException() as WebException;
+  var response=web==null?null:web.Response as HttpWebResponse;
+  return response==null?0:(int)response.StatusCode;
+ }
+ static string DenialText(int code){
+  return code==410?"Profil o‘chirilgan. Qayta ro‘yxatdan o‘tish uchun administratordan yangi token oling.":"Profil bloklangan. Administratorga murojaat qiling.";
+ }
+ static void SaveDenial(int code){
+  WriteProtected(LocalPrefix+".access",code==410?"deleted":"blocked");
+ }
+ static bool CheckExistingProfile(){
+  credential=GetCredential();
+  string access=ReadProfile(LocalPrefix+".access");
+  if(access!="deleted"){
+   try{
+    using(var c=SyncClient()){
+     var check=Task.Run(()=>c.DownloadString(endpoint+"?me=1&t="+DateTime.UtcNow.Ticks));
+     if(check.Wait(8000)){
+      var me=json.Deserialize<Profile>(check.Result);
+      if(me!=null&&!String.IsNullOrEmpty(me.name)){
+       if(access=="blocked")WriteProtected(LocalPrefix+".access",me.admin||me.role!="view"?"edit":"view");
+       return true;
+      }
+      return false;
+     }
+    }
+   }catch(Exception ex){
+    int code=AccessDenial(ex);
+    if(code==410||code==423){SaveDenial(code);access=code==410?"deleted":"blocked";}
+    else if(code==403){MessageBox.Show("Profil tasdiqlanmadi. Administratorga murojaat qiling.");return false;}
+   }
+  }
+  if(access=="blocked"){MessageBox.Show(DenialText(423),"Tashkilotlar Plus");return false;}
+  if(access!="deleted")return true;
+  // Invalidate the local login before issuing a fresh device credential.
+  WriteProtected(UserFile,"");
+  userName=null;
+  credential=NewId();
+  WriteProtected(UserFile+".token",credential);
+  return false;
+ }
+ bool revoked;
  async Task RefreshAccess(){
   if(testing||accessBusy||IsDisposed)return;
   accessBusy=true;
@@ -124,6 +167,15 @@ partial class App {
    }
   }catch(Exception ex){
    online=canDelete=canEdit=false;
+   int code=AccessDenial(ex);
+   if(code==410||code==423){
+    revoked=true;syncTimer.Stop();
+    try{SaveDenial(code);}catch(IOException){}
+    foreach(Form window in Application.OpenForms.Cast<Form>().ToArray())window.Hide();
+    MessageBox.Show(DenialText(code),"Tashkilotlar Plus");
+    Application.Exit();
+    return;
+   }
    if(ex is WebException&&Temporary((WebException)ex)){
     try{canEdit=ReadProfile(LocalPrefix+".access")=="edit";}catch(IOException){}
    }

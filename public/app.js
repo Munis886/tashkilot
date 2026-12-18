@@ -77,7 +77,7 @@ async function loadUsers(){
   if(!review.ok)throw Error(String(review.status));
   const requests=await review.json();
   if(req.signal.aborted)return;
-  const fmt=new Intl.DateTimeFormat('uz-UZ',{timeZone:'Asia/Tashkent',dateStyle:'medium',timeStyle:'short'});
+  const fmt=new Intl.DateTimeFormat('uz-UZ',{timeZone:'Asia/Tashkent',dateStyle:'short',timeStyle:'short'});
   const body=$('#admin tbody');body.replaceChildren();
   const send=async(route,method,body)=>{
    directory.inert=true;
@@ -129,6 +129,26 @@ async function loadUsers(){
     else toggle.checked=user.admin;
    };
    row.insertCell().append(role);row.insertCell().append(toggle);
+   if(user.blocked){
+    role.disabled=toggle.disabled=true;
+    const badge=document.createElement('strong');badge.className='blocked';
+    badge.textContent='Bloklangan';row.cells[0].append(badge);
+   }
+   const actions=row.insertCell();actions.className='actions';
+   const block=document.createElement('button'),remove=document.createElement('button');
+   block.type=remove.type='button';
+   block.textContent=user.blocked?'Blokdan chiqarish':'Bloklash';
+   block.className=user.blocked?'':'secondary';
+   block.onclick=()=>{
+    if(confirm(user.name+(user.blocked?' blokdan chiqarilsinmi?':' bloklansinmi?')))
+     send('users','PATCH',{id:user.id,blocked:!user.blocked});
+   };
+   remove.textContent='O‘chirish';remove.className='reject';
+   remove.onclick=()=>{
+    if(confirm(user.name+' profili butunlay o‘chirilsinmi? Qayta ro‘yxatdan o‘tish uchun yangi token kerak bo‘ladi. Tashkilotlar saqlanadi.'))
+     send('users','DELETE',{id:user.id});
+   };
+   actions.append(block,remove);
   }
   directory.hidden=false;access.hidden=true;
   message.textContent=users.length?'Ro‘yxatdan o‘tganlar soni — '+users.length:'Hozircha hech kim ro‘yxatdan o‘tmagan.';

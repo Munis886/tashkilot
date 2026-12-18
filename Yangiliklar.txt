@@ -10,3 +10,4 @@
 1.5.7|Tarixda faqat oxirgi tanlangan tashkilot ko‘rinadi. / “Excel faylini ochish” va “Asosiy ro‘yxat” tugmalari olib tashlandi.
 1.5.8|Tahrirlash oynasida foydalanuvchini tashkilotdan olib tashlash uchun qator o‘ngidagi × tugmasini, so‘ng “Saqlash”ni bosing.
 1.6.0|Yangi foydalanuvchi ism va administrator bergan bir martalik token bilan ro‘yxatdan o‘tadi. / Token 1 yoki 3 soat amal qiladi. Ro‘yxatdan o‘tgan profil uchun qayta token kerak emas.
+1.6.1|Sayt administratori profilni bloklashi, blokdan chiqarishi yoki o‘chirishi mumkin. / Dastur kirish huquqini ochilganda va ishlash davomida tekshiradi.

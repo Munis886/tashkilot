@@ -626,7 +626,7 @@ partial class App:Form,IMessageFilter {
     table[0,last].Value="Uchinchi ism";table[1,last].Value="909999999";table[2,last].Value="Menejer";
     commit(null,EventArgs.Empty);table.EndEdit();d.Close();return;
    }
-   d.FormClosing+=(o,args)=>{if(!leave())args.Cancel=true;};
+   d.FormClosing+=(o,args)=>{if(!revoked&&!leave())args.Cancel=true;};
    show(null);refresh();
    if(matches.Count>0){
     var active=matches[activeIndex];query.Text=active[0]!=""?active[0]:active[1];
@@ -1004,7 +1004,10 @@ partial class App:Form,IMessageFilter {
  }
  static bool Register(){
   userName=ReadProfile(UserFile);
-  if(userName!=null&&(File.Exists(UserFile+".id")||File.Exists(UserFile+".token"))){credential=GetCredential();return true;}
+  if(userName!=null&&(File.Exists(UserFile+".id")||File.Exists(UserFile+".token"))){
+   bool allowed=CheckExistingProfile();
+   if(userName!=null)return allowed;
+  }
   using(var d=new Form{Text="Tashkilotlar Plus",ClientSize=new Size(472,408),StartPosition=FormStartPosition.CenterScreen,
    FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Color.White,Font=new Font("Segoe UI",10)}){
    var title=new Label{Text="Ro‘yxatdan o‘tish",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=26,Top=20,Width=420,Height=44};

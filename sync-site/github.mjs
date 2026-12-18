@@ -57,7 +57,7 @@ const profileKey=id=>createHash("sha256").update("profile:"+id).digest("hex");
 const roles=["normal","permanent","view"];
 function publicProfile(key,id,cipher){
  const person=open(key,cipher);
- return {id:profileKey(id),name:person.name,date:person.date,role:person.role||"normal",admin:person.admin===true};
+ return {id:profileKey(id),name:person.name,date:person.date,role:person.role||"normal",admin:person.admin===true,blocked:person.blocked===true};
 }
 import {createHmac,timingSafeEqual} from "node:crypto";
 function inviteTag(key,body){
@@ -78,19 +78,26 @@ export async function profiles(db,req,admin,client){
   if(!admin)return reply("Denied",403);
   const data=await db.get("profiles",{type:"json"})||{};
   const key=await secret(db);
-  const list=Object.entries(data).map(([id,v])=>publicProfile(key,id,v)).sort((a,b)=>b.date.localeCompare(a.date));
+  const list=Object.entries(data).filter(([id])=>id.length===32).map(([id,v])=>publicProfile(key,id,v)).sort((a,b)=>b.date.localeCompare(a.date));
   return Response.json(list,{headers:{"Cache-Control":"no-store"}});
  }
- if(req.method==="PATCH"&&admin){
-  const {id,admin:enabled,role}=await req.json();
-  if(typeof enabled!=="boolean"||!roles.includes(role))return reply("Invalid",400);
+ if((req.method==="PATCH"||req.method==="DELETE")&&admin){
+  const {id,admin:enabled,role,blocked}=await req.json();
+  const remove=req.method==="DELETE";
+  if(!remove&&(blocked===undefined?typeof enabled!=="boolean"||!roles.includes(role):typeof blocked!=="boolean"))return reply("Invalid",400);
   const key=await secret(db);
   for(let i=0;i<5;i++){
    const stored=await db.getWithMetadata("profiles",{type:"json"});
    const users=stored?.data||{};
-   const token=Object.keys(users).find(k=>profileKey(k)===id);
+   const token=Object.keys(users).find(k=>k.length===32&&profileKey(k)===id);
    if(!token)return reply("Missing",404);
-   users[token]=seal(key,{...open(key,users[token]),admin:enabled,role});
+   const person=open(key,users[token]);
+   if(remove){
+    // Retain only a revocation marker and the spent invitation digest.
+    delete users[token];
+    users[id]=seal(key,{invite:person.invite});
+   }else if(blocked!==undefined)users[token]=seal(key,{...person,blocked});
+   else users[token]=seal(key,{...person,admin:enabled,role});
    if((await db.set("profiles",JSON.stringify(users),{onlyIfMatch:stored.etag})).modified)return reply("ok");
   }
   return reply("Busy",503);
@@ -109,8 +116,10 @@ export async function profiles(db,req,admin,client){
  for(let i=0;i<6;i++){
   const existing=await db.getWithMetadata("profiles",{type:"json"});
   const users=existing?.data||{};
+  if(users[profileKey(id)])return reply("Deleted",410);
   if(users[id]){
    const saved=open(key,users[id]);
+   if(saved.blocked)return reply("Blocked",423);
    return saved.name===name&&saved.invite===invite?reply("registered"):reply("conflict",409);
   }
   if(Date.now()>=raw.readUInt32BE()*1000)return reply("Expired",410);
@@ -154,8 +163,11 @@ export async function actions(db,registry,req,root,client){
  const token=req.headers.get("x-profile")||"";
  let person;
  if(client&&/^[a-f0-9]{32}$/.test(token)){
-  const record=(await registry.get("profiles",{type:"json"}))?.[token];
+  const users=await registry.get("profiles",{type:"json"});
+  if(users?.[profileKey(token)])return reply("Deleted",410);
+  const record=users?.[token];
   if(record)person=publicProfile(await secret(registry),token,record);
+  if(person?.blocked)return reply("Blocked",423);
  }
  const admin=root||person?.admin;
  if(!root&&!person)return reply("Profile required",403);
