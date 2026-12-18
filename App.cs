@@ -419,6 +419,14 @@ partial class App:Form,IMessageFilter {
    foreach(string k in new[]{"Foydalanuvchi nomi","Telefon raqami","Lavozimi yoki vazifasi"}){
     int col=table.Columns.Add(k,k);table.Columns[col].SortMode=DataGridViewColumnSortMode.NotSortable;
    }
+   var dropContact=new DataGridViewButtonColumn{
+    Name="RemoveContact",HeaderText="",Text="×",UseColumnTextForButtonValue=true,
+    ToolTipText="Foydalanuvchini tashkilotdan olib tashlash",FlatStyle=FlatStyle.Flat,
+    AutoSizeMode=DataGridViewAutoSizeColumnMode.None,Width=38,Resizable=DataGridViewTriState.False,
+    DefaultCellStyle=new DataGridViewCellStyle{BackColor=Color.Firebrick,ForeColor=Color.White,
+     SelectionBackColor=Color.DarkRed,SelectionForeColor=Color.White,Alignment=DataGridViewContentAlignment.MiddleCenter}
+   };
+   table.Columns.Add(dropContact);
    var save=new Button{Text="Saqlash",Left=780,Top=485,Width=148,Height=40,BackColor=teal,ForeColor=Color.White};
    var notice=new Label{Left=370,Top=529,Width=558,Height=28,ForeColor=teal,Text="Chap tomondan tashkilotni tanlang."};
    d.Controls.AddRange(new Control[]{query,results,info,org,inn,plus,table,notice,save});
@@ -428,7 +436,7 @@ partial class App:Form,IMessageFilter {
    Func<string[]> snapshot=()=>{
     var values=new List<string>{inn.Text.Trim(),org.Text.Trim()};
     foreach(DataGridViewRow row in table.Rows){
-     var cells=row.Cells.Cast<DataGridViewCell>().Select(c=>
+     var cells=row.Cells.Cast<DataGridViewCell>().Take(3).Select(c=>
       (c==table.CurrentCell&&table.IsCurrentCellInEditMode&&table.EditingControl!=null
        ?table.EditingControl.Text:Convert.ToString(c.Value)).Trim()).ToArray();
      if(cells.Any(v=>v!=""))values.AddRange(cells);
@@ -465,6 +473,13 @@ partial class App:Form,IMessageFilter {
    table.CellEndEdit+=delegate{validate();};
    table.RowsAdded+=delegate{validate();};
    table.RowsRemoved+=delegate{validate();};
+   DataGridViewCellEventHandler removeContact=(o,args)=>{
+    if(args.ColumnIndex!=dropContact.Index||args.RowIndex<0||current==null||!table.EndEdit())return;
+    table.Rows.RemoveAt(args.RowIndex);
+    validate();
+    notice.Text=save.Enabled?"Qator olib tashlandi. O‘zgarishni saqlash uchun “Saqlash”ni bosing.":"Qator olib tashlandi.";
+   };
+   table.CellContentClick+=removeContact;
    org.TextChanged+=changedText;inn.TextChanged+=changedText;kind.TextChanged+=changedText;
    Func<string[]> collect=()=>{
     table.EndEdit();
@@ -572,11 +587,17 @@ partial class App:Form,IMessageFilter {
     d.ShowInTaskbar=false;d.StartPosition=FormStartPosition.Manual;d.Location=new Point(-8000,-8000);d.Show();
     query.Text="123456789";results.SelectedIndex=0;
     if(save.Enabled)throw new Exception("Unchanged record");
+    var beforeRemoval=current;
+    removeContact(table,new DataGridViewCellEventArgs(dropContact.Index,0));
+    if(!save.Enabled||!collect().SequenceEqual(current.Take(2).Concat(current.Skip(5))))throw new Exception("Wrong contact removed");
+    removeContact(table,new DataGridViewCellEventArgs(dropContact.Index,0));
+    if(!save.Enabled||!collect().SequenceEqual(current.Take(2).Concat(new[]{"","",""})))throw new Exception("Last contact removal");
+    show(beforeRemoval);
     for(int col=0;col<3;col++){
      int i=table.Rows.Add("","","");
      table[col,i].Value=col==1?"+998979992700":"Ali";
      if(!save.Enabled)throw new Exception("Single field rejected");
-     table.Rows.RemoveAt(i);
+     removeContact(table,new DataGridViewCellEventArgs(dropContact.Index,i));
      if(save.Enabled)throw new Exception("Reverted edit");
     }
     table[1,0].Value="998900000000";
