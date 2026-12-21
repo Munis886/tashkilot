@@ -186,7 +186,7 @@ partial class App {
    var list=new RichTextBox{Left=18,Top=62,Width=714,Height=373,ReadOnly=true,BorderStyle=BorderStyle.None,
     BackColor=surface,ForeColor=ink,DetectUrls=false,ScrollBars=RichTextBoxScrollBars.Vertical,
     Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Bottom};
-   var mine=new Button{Text="Faqat o‘zim uchun tozalash",Left=18,Top=450,Width=220,Height=40,BackColor=teal,ForeColor=Color.White,Anchor=AnchorStyles.Bottom|AnchorStyles.Left};
+   var mine=new Button{Left=18,Top=450,Width=220,Height=40,BackColor=teal,ForeColor=Color.White,Anchor=AnchorStyles.Bottom|AnchorStyles.Left};
    var everyone=new Button{Text="Barcha foydalanuvchilar uchun tozalash",Left=250,Top=450,Width=290,Height=40,BackColor=Color.Firebrick,ForeColor=Color.White,Anchor=AnchorStyles.Bottom|AnchorStyles.Left};
    d.Controls.AddRange(new Control[]{heading,list,mine,everyone});
    mine.Click+=delegate{
@@ -207,6 +207,7 @@ partial class App {
     list.AppendText(text+Environment.NewLine);
    };
    Action render=delegate{
+   mine.Text=canDelete?"Faqat o‘zim uchun tozalash":"Tozalash";
    list.Clear();heading.Text="Bildirishnomalar   ·   "+inbox.Count;mine.Enabled=inbox.Count>0;everyone.Visible=canDelete;
    if(inbox.Count==0)append("Hozircha bildirishnomalar yo‘q.",Font,ink);
    foreach(var n in inbox.OrderBy(n=>seen.Contains((string)n.Attribute("id")))){

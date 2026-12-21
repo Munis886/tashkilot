@@ -19,3 +19,4 @@
 1.7.5|Oyna kattalashtirilganda qidiruv maydonlari chegaralari qayta chiziladi. / Internetga ulangan barcha rollarda ma’lumotlar avtomatik yangilanadi. Sariq yangilash tugmasi olib tashlandi.
 1.7.6|Tashkilot turini tanlashda joriy tur yonida ✓ belgisi ko‘rinadi. / “Nom yozuvi” yorlig‘i “krill/lotin”ga almashtirildi.
 1.7.7|Tashkilot turi ro‘yxatida kursorni yurgizganda ✓ belgisi faqat tanlangan qator yonida qoladi.
+1.7.8|Bildirishnomalar oynasida adminlik huquqi bo‘lmagan foydalanuvchilar uchun tugma “Tozalash” deb ko‘rsatiladi.
