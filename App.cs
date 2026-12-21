@@ -214,13 +214,20 @@ partial class App:Form,IMessageFilter {
  }
  void StyleOptions(ComboBox combo,bool markSelection=false){
   combo.DrawMode=DrawMode.OwnerDrawFixed;combo.ItemHeight=markSelection?32:25;
-  if(markSelection)combo.MaxDropDownItems=7;
+  int checkedIndex=-1;
+  if(markSelection){
+   combo.MaxDropDownItems=7;
+   // The native list can move SelectedIndex while the pointer previews a row.
+   // Keep the choice made before this opening until the user picks another.
+   combo.DropDown+=delegate{checkedIndex=combo.SelectedIndex;};
+   combo.SelectionChangeCommitted+=delegate{checkedIndex=combo.SelectedIndex;};
+  }
   combo.DrawItem+=(sender,e)=>{
    if(e.Index<0)return;
    bool selected=(e.State&DrawItemState.Selected)!=0;
    if(markSelection){
     bool inList=(e.State&DrawItemState.ComboBoxEdit)==0;
-    bool chosen=inList&&e.Index==combo.SelectedIndex;
+    bool chosen=inList&&e.Index==checkedIndex;
     Color highlighted=dark?Color.FromArgb(44,65,80):Color.FromArgb(238,245,244);
     using(var fill=new SolidBrush(inList&&(selected||chosen)?highlighted:surface))e.Graphics.FillRectangle(fill,e.Bounds);
     var text=e.Bounds;text.X+=8;text.Width=Math.Max(1,text.Width-(inList?39:13));
@@ -250,6 +257,20 @@ partial class App:Form,IMessageFilter {
    File.WriteAllText(ThemePath,night?"dark":"light");
   }catch(Exception){MessageBox.Show(this,"Rejimni saqlab bo‘lmadi.");}
   dark=night;StyleWindow(this);RenderCards();
+ }
+ class TestTypeList:ComboBox{
+  public void OpenList(){OnDropDown(EventArgs.Empty);}
+  public void ConfirmChoice(){OnSelectionChangeCommitted(EventArgs.Empty);}
+  public bool HasCheck(int index,Color checkColor){
+   using(var bitmap=new Bitmap(140,32))
+   using(var graphics=Graphics.FromImage(bitmap)){
+    var state=index==SelectedIndex?DrawItemState.Selected:DrawItemState.None;
+    OnDrawItem(new DrawItemEventArgs(graphics,Font,new Rectangle(0,0,140,32),index,state));
+    for(int x=114;x<132;x++)for(int y=8;y<24;y++)
+     if(bitmap.GetPixel(x,y).ToArgb()==checkColor.ToArgb())return true;
+    return false;
+   }
+  }
  }
  void Settings(object sender,EventArgs args){
   var menu=new ContextMenuStrip{BackColor=surface,ForeColor=ink,ShowImageMargin=false,ShowCheckMargin=true};
@@ -1202,6 +1223,17 @@ partial class App:Form,IMessageFilter {
    using(var f=new App()){
     if(!test){Application.Run(f);return 0;}
     bool ok=f.pages.Count>400&&TestReportRows();
+    using(var list=new TestTypeList()){
+     f.StyleOptions(list,true);
+     list.Items.AddRange(new[]{"Mahalla","MTT","Maktab"});
+     list.SelectedIndex=0;list.OpenList();
+     for(int i=1;i<list.Items.Count;i++){
+      list.SelectedIndex=i;
+      ok &= list.HasCheck(0,f.accent)&&!list.HasCheck(i,f.accent);
+     }
+     list.ConfirmChoice();
+     ok &= list.HasCheck(2,f.accent)&&!list.HasCheck(0,f.accent);
+    }
     string example=new string('A',43);
     ok &= InvitationReference(InvitationText(" "+example.Substring(0,20)+"\u200b\r\n"+example.Substring(20)))=="66687aadf8";
     ok &= RegistrationError(403,"Denied")!=RegistrationError(403,"Invalid token");
