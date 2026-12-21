@@ -206,14 +206,38 @@ partial class App:Form,IMessageFilter {
    }
   };
   input.Enter+=delegate{frame.Invalidate();};input.Leave+=delegate{frame.Invalidate();};
-  frame.Click+=delegate{input.Focus();};
+  frame.Click+=delegate{
+   input.Focus();
+   if(input==typeFilter)typeFilter.DroppedDown=true;
+  };
   return frame;
  }
- void StyleOptions(ComboBox combo){
-  combo.DrawMode=DrawMode.OwnerDrawFixed;combo.ItemHeight=25;
+ void StyleOptions(ComboBox combo,bool markSelection=false){
+  combo.DrawMode=DrawMode.OwnerDrawFixed;combo.ItemHeight=markSelection?32:25;
+  if(markSelection)combo.MaxDropDownItems=7;
   combo.DrawItem+=(sender,e)=>{
    if(e.Index<0)return;
    bool selected=(e.State&DrawItemState.Selected)!=0;
+   if(markSelection){
+    bool inList=(e.State&DrawItemState.ComboBoxEdit)==0;
+    bool chosen=inList&&e.Index==combo.SelectedIndex;
+    Color highlighted=dark?Color.FromArgb(44,65,80):Color.FromArgb(238,245,244);
+    using(var fill=new SolidBrush(inList&&(selected||chosen)?highlighted:surface))e.Graphics.FillRectangle(fill,e.Bounds);
+    var text=e.Bounds;text.X+=8;text.Width=Math.Max(1,text.Width-(inList?39:13));
+    TextRenderer.DrawText(e.Graphics,combo.GetItemText(combo.Items[e.Index]),combo.Font,text,chosen?accent:ink,
+     TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+    if(chosen){
+     int x=e.Bounds.Right-25,y=e.Bounds.Top+e.Bounds.Height/2;
+     using(var pen=new Pen(accent,2)){
+      var state=e.Graphics.Save();
+      e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+      e.Graphics.DrawLines(pen,new[]{new Point(x,y),new Point(x+4,y+4),new Point(x+13,y-5)});
+      e.Graphics.Restore(state);
+     }
+    }
+    if(inList&&selected)e.DrawFocusRectangle();
+    return;
+   }
    using(var fill=new SolidBrush(selected?teal:surface))e.Graphics.FillRectangle(fill,e.Bounds);
    var bounds=e.Bounds;bounds.X+=6;bounds.Width-=8;
    TextRenderer.DrawText(e.Graphics,combo.GetItemText(combo.Items[e.Index]),combo.Font,bounds,
@@ -269,6 +293,10 @@ partial class App:Form,IMessageFilter {
   var settings=ActionButton("Sozlamalar",285,26,140,Settings);
   int[] left={24,168,415,607}, widths={132,235,180,200};
   var typeLabel=Caption("Tashkilot turi",491,162,111,32);
+  typeLabel.Font=new Font("Segoe UI",9,FontStyle.Regular);
+  typeLabel.TextAlign=ContentAlignment.MiddleCenter;
+  typeFilter.AccessibleName=typeLabel.Text;
+  typeLabel.Click+=delegate{typeFilter.Focus();typeFilter.DroppedDown=true;};
   typeFilter.SetBounds(603,165,186,30);
   typeFilter.DropDownWidth=260;
   typeFilter.Font=new Font("Segoe UI",11);
@@ -282,7 +310,7 @@ partial class App:Form,IMessageFilter {
   }
   var clear=ActionButton("Tozalash",819,116,110,delegate{ClearFields();});
   count=Caption("",24,162,205,32);count.ForeColor=teal;
-  var scriptLabel=Caption("Nom yozuvi",235,162,100,32);
+  var scriptLabel=Caption("krill/lotin",235,162,100,32);
   mode.SetBounds(340,165,140,30);mode.DropDownStyle=ComboBoxStyle.DropDownList;
   mode.Items.AddRange(new[]{"Asl nusxa","Lotin","Кирилл"});mode.SelectedIndex=0;
   Controls.Add(mode);mode.SelectedIndexChanged+=delegate{RenderCards();};
@@ -348,9 +376,10 @@ partial class App:Form,IMessageFilter {
   Controls.Add(filters);
   foreach(Control item in fieldLabels.Cast<Control>().Concat(q).Concat(new Control[]{clear,typeLabel,typeFilter,scriptLabel,mode}))
    filters.Controls.Add(item);
-  StyleOptions(typeFilter);StyleOptions(mode);
+  StyleOptions(typeFilter,true);StyleOptions(mode);
   var searchFrames=q.Select(input=>FramedField(input,filters)).ToArray();
   var typeFrame=FramedField(typeFilter,filters);var modeFrame=FramedField(mode,filters);
+  typeLabel.BringToFront();
   Action layout=delegate{
    int x=sidebar.Width+18,w=ClientSize.Width-x-18;
    heading.SetBounds(x,12,230,44);bell.SetBounds(ClientSize.Width-58,20,33,28);
@@ -363,7 +392,7 @@ partial class App:Form,IMessageFilter {
     searchFrames[i].SetBounds(pos,34,width-10,37);pos+=width;
    }
    clear.SetBounds(w-122,32,108,38);
-   typeLabel.SetBounds(14,84,103,30);typeFrame.SetBounds(122,80,176,40);
+   typeFrame.SetBounds(14,83,282,48);typeLabel.SetBounds(25,74,84,17);
    scriptLabel.SetBounds(320,84,98,30);modeFrame.SetBounds(422,80,132,40);
    count.SetBounds(x,208,210,32);status.SetBounds(x+218,208,w-218,32);
    board.SetBounds(x,246,w-23,Math.Max(100,ClientSize.Height-260));
@@ -486,7 +515,7 @@ partial class App:Form,IMessageFilter {
    label("INN (STIR)",370,122,230);
    label("Tashkilot turi",620,122,300);
    var kind=new ComboBox{Left=620,Top=148,Width=308,DropDownStyle=ComboBoxStyle.DropDown};
-   StyleOptions(kind);kind.Items.AddRange(AllTypes());
+   StyleOptions(kind,true);kind.Items.AddRange(AllTypes());
    d.Controls.Add(kind);
    var inn=new TextBox{Left=370,Top=148,Width=230};
    var remove=new Button{Text="Tashkilotni o‘chirish",Left=370,Top=485,Width=245,Height=40,BackColor=Color.Firebrick,ForeColor=Color.White};

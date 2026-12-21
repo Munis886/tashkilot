@@ -17,3 +17,4 @@
 1.7.3|Qo‘ng‘iroqcha oynasida o‘z bildirishnomalaringizni tozalashingiz mumkin. Administrator barcha foydalanuvchilar uchun ham tozalashi mumkin.
 1.7.4|Ro‘yxatdan o‘tishda tokendagi ortiqcha bo‘shliqlar olib tashlanadi. Dastur va admin panelida token ID ko‘rinadi. Kirish rad etilganda server javobiga mos xabar chiqadi.
 1.7.5|Oyna kattalashtirilganda qidiruv maydonlari chegaralari qayta chiziladi. / Internetga ulangan barcha rollarda ma’lumotlar avtomatik yangilanadi. Sariq yangilash tugmasi olib tashlandi.
+1.7.6|Tashkilot turini tanlashda joriy tur yonida ✓ belgisi ko‘rinadi. / “Nom yozuvi” yorlig‘i “krill/lotin”ga almashtirildi.
