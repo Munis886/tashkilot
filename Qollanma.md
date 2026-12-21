@@ -52,7 +52,7 @@ Nashr sinovlardan keyin tasdiqlangan fayllarni GitHub main tarmog‘iga yuboradi
 
 ## Ro‘yxatdan o‘tish va administrator
 
-1.6.0 dan boshlab sayt administratori “Ro‘yxatdan o‘tish tokeni” bo‘limida 1 yoki 3 soatni tanlab, “Token yaratish”ni bosadi. “Nusxalash” orqali bir martalik tokenni oling va foydalanuvchiga shaxsiy kanal orqali yuboring. Yuklab olish kaliti alohida qoladi. Foydalanuvchi birinchi ochishda internetga ulanib, 2–50 belgili ism va tokenni kiritadi. Muddati o‘tgan token o‘rniga yangisini yarating. Muvaffaqiyatli ro‘yxatdan o‘tgach, shu Windows profilida dastur internetsiz ham ochiladi. Avvalgi profillar qayta ro‘yxatdan o‘tmaydi.
+Sayt administratori “Ro‘yxatdan o‘tish tokeni” bo‘limida 1 yoki 3 soatni tanlab, “Token yaratish”ni bosadi. “Nusxalash” orqali tokenni oling va 5 tagacha foydalanuvchiga shaxsiy kanal orqali yuboring. O‘chirilgan profil ham shu beshta o‘ringa hisoblanadi. Yuklab olish kaliti alohida qoladi. Foydalanuvchi birinchi ochishda internetga ulanib, 2–50 belgili ism va tokenni kiritadi. Besh o‘rin band bo‘lganda yoki token muddati tugaganda keyingi foydalanuvchi uchun yangi token yarating. Muvaffaqiyatli ro‘yxatdan o‘tgach, shu Windows profilida dastur internetsiz ham ochiladi.
 
 Administrator https://tashkilot.vercel.app/#admin manzilida alohida kalit bilan ro‘yxatni ochadi. “Yangilash” yangi ro‘yxatni oladi. “Chiqish” yoki bo‘limni yopish ro‘yxatni yashiradi. Besh daqiqadan so‘ng kalitni qayta kiritish kerak. Administrator kalitini faqat shaxsiy himoyalangan joyda saqlang va GitHub’ga yubormang.
 

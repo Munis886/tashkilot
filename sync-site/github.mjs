@@ -123,7 +123,10 @@ export async function profiles(db,req,admin,client){
    return saved.name===name&&saved.invite===invite?reply("registered"):reply("conflict",409);
   }
   if(Date.now()>=raw.readUInt32BE()*1000)return reply("Expired",410);
-  if(Object.values(users).some(v=>open(key,v).invite===invite))return reply("Used",409);
+  let uses=0;
+  for(const profile of Object.values(users)){
+   if(open(key,profile).invite===invite&&++uses>=5)return reply("Token limit reached",409);
+  }
   users[id]=value;
   const result=await db.set("profiles",JSON.stringify(users),existing?{onlyIfMatch:existing.etag}:{onlyIfNew:true});
   if(result.modified)return reply("registered");

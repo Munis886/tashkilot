@@ -20,8 +20,12 @@ assert.equal(await (await post(batch)).text(),'idle');
 assert.throws(()=>open(randomBytes(32),batch));
 console.log("Encrypted transfer and concurrent save passed");
 import {profiles} from "./github.mjs";
-const userDB={get:async k=>k==="profiles"?JSON.parse(data[k]):data[k],getWithMetadata:async k=>data[k]?{data:JSON.parse(data[k]),etag:'1'}:null,
- set:async(k,v)=>{data[k]=v;return {modified:true}}};
+let registryVersion=0;
+const userDB={get:async k=>k==="profiles"?JSON.parse(data[k]):data[k],getWithMetadata:async k=>data[k]?{data:JSON.parse(data[k]),etag:String(registryVersion)}:null,
+ set:async(k,v,opts)=>{
+  if(opts.onlyIfNew&&data[k]||opts.onlyIfMatch&&opts.onlyIfMatch!==String(registryVersion))return {modified:false};
+  data[k]=v;registryVersion++;return {modified:true};
+ }};
 const issue=(store,hours,admin=true)=>profiles(store,new Request(url+"?invite=1",{method:"POST",body:String(hours)}),admin,!admin);
 assert.equal((await issue(userDB,1,false)).status,403);
 assert.equal((await issue(userDB,2)).status,400);
@@ -44,10 +48,17 @@ assert.equal((await signup("<script>")).status,400);
 for(let i=0;i<2;i++)assert.equal(await (await signup("O‘ktam")).text(),"registered");
 assert(!data.profiles.includes("O‘ktam"));
 assert(!data.profiles.includes(one.token));
-assert.equal((await signup("Other",true,one.token,"f")).status,409);
 assert.equal((await profiles(db,new Request(url),false,true)).status,403);
 const names=await (await profiles(userDB,new Request(url),true,false)).json();
 assert.deepEqual(names.map(u=>u.name),["O‘ktam"]);
+const concurrent=await Promise.all(["b","c","d","e","f"].map(id=>signup("User "+id,true,one.token,id)));
+assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,200,200,200,409]);
+assert.equal(await (await signup("O‘ktam")).text(),"registered");
+const removeUser=new Request(url,{method:"DELETE",body:JSON.stringify({id:names[0].id})});
+assert.equal((await profiles(userDB,removeUser,true,false)).status,200);
+assert.equal((await signup("Sixth",true,one.token,"0")).status,409);
+assert.equal((await signup("Sixth",true,three.token,"0")).status,200);
+console.log("Five-profile token limit, concurrent signup, retries and deletion passed");
 console.log("Registration, encryption, duplicate and access checks passed");
 import {actions} from './github.mjs';
 function storeMock(){

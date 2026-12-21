@@ -1131,7 +1131,7 @@ partial class App:Form,IMessageFilter {
      var response=ex.Response as HttpWebResponse;
      int code=response==null?0:(int)response.StatusCode;
      if(!d.IsDisposed)note.Text=code==410?"Token muddati tugagan. Administratordan yangi token oling.":
-      code==409?"Token ishlatilgan yoki profil allaqachon ro‘yxatdan o‘tgan.":
+      code==409?"Tokenning 5 ta joyi band yoki bu profil avval ro‘yxatdan o‘tgan.":
       code==403?"Token noto‘g‘ri. Administrator bergan tokenni tekshiring.":"Ro‘yxatdan o‘tilmadi. Ulanishni tekshirib, qayta urinib ko‘ring.";
     }
     catch(Exception){if(!d.IsDisposed)note.Text="Profilni saqlab bo‘lmadi. Qayta urinib ko‘ring.";}
