@@ -9,15 +9,8 @@ using System.Windows.Forms;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 partial class App {
- Button syncButton;
- bool shared,syncing;
+ bool shared;
  readonly Timer syncTimer=new Timer{Interval=60000};
- bool remoteChanges,syncAvailable,polling;
- void RefreshSync(){
-  syncAvailable=shared&&(Pending()||remoteChanges||syncing);
-  syncButton.Visible=syncAvailable;
-  PositionUpdate();
- }
  bool HasUpdates(string text){
   var known=syncState.Elements().ToDictionary(x=>(string)x.Attribute("id"));
   foreach(var raw in text.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)){
@@ -34,24 +27,24 @@ partial class App {
   }
   return false;
  }
- async void CheckData(){
-  if(!shared||polling||syncing||testing||!Enabled)return;
-  polling=true;
+ bool CanRefreshData(){
+  return !IsDisposed&&shared&&Enabled&&!submitting&&!Application.OpenForms.Cast<Form>().Any(form=>form.Modal);
+ }
+ async Task CheckData(){
+  if(testing||!CanRefreshData())return;
   var snapshot=syncState;
   try{
    using(var c=SyncClient()){
     string text=await c.DownloadStringTaskAsync(endpoint+"?versions=1&t="+DateTime.UtcNow.Ticks);
-    if(!IsDisposed&&!syncing&&shared&&snapshot==syncState){
+    if(CanRefreshData()&&snapshot==syncState){
      if(HasUpdates(text)){
       text=await c.DownloadStringTaskAsync(endpoint+"?t="+DateTime.UtcNow.Ticks);
-      if(IsDisposed||syncing||!shared||snapshot!=syncState||!Enabled||Application.OpenForms.Cast<Form>().Any(form=>form.Modal))return;
-      Merge(text,prompt=>DialogResult.Cancel);
+      if(!CanRefreshData()||snapshot!=syncState)return;
+      Merge(text,null);
      }
-     remoteChanges=HasUpdates(text);RefreshSync();
     }
    }
   }catch(Exception){ /* Keep the last confirmed state when offline. */ }
-  finally{polling=false;}
  }
  int baseCount;
  XElement syncState=new XElement("sync");
@@ -119,20 +112,21 @@ partial class App {
   }
  }
  bool Pending(){return syncState.Elements().Any(x=>x.Attribute("pending")!=null);}
- async Task<bool> Push(){
-  bool success=true;
-  foreach(var row in syncState.Elements().Where(x=>x.Attribute("pending")!=null).ToList()){
-   int i=(int)row.Attribute("i");
-   string id=(string)row.Attribute("id"),version=(string)row.Attribute("pending");
-   if(data[i]==null)continue;
-   string answer=await SendJson("?submit=1",new{id,@base=(string)row.Attribute("rev"),rev=version,values=data[i],
-     kind=OrgType(data[i]),old=new string[0],oldKind="",remove=false});
-   if(answer=="pending"){row.SetAttributeValue("pending",null);continue;}
-   if(answer!="ok"){success=false;continue;}
-   row.SetAttributeValue("rev",version);row.SetAttributeValue("pending",null);
+ void PreserveDraft(XElement link,string[] values){
+  if(values==null)return;
+  string id=(string)link.Attribute("id");
+  if(Drafts().Any(draft=>draft.id==id))return;
+  StoreDraft(new Draft{id=id,@base=(string)link.Attribute("rev")??"0",rev=(string)link.Attribute("pending")??NewId(),
+   old=values,values=values,kind=OrgType(values),oldKind=OrgType(values)},null);
+ }
+ void QueueLegacyEdits(){
+  if(!Pending())return;
+  var links=new XElement(syncState);
+  foreach(var row in links.Elements().Where(x=>x.Attribute("pending")!=null)){
+   PreserveDraft(row,data[(int)row.Attribute("i")]);
+   row.SetAttributeValue("pending",null);
   }
-  Persist(data,changed,types,syncState);
-  return success;
+  Persist(data,changed,types,links);
  }
  int Merge(string response,Func<string,DialogResult> resolve){
   var rows=new List<string[]>(data);
@@ -160,7 +154,8 @@ partial class App {
    }
    if(index<rows.Count&&rows[index]==null)continue;
    if(!removed&&index<rows.Count&&(link.Attribute("pending")!=null||link.Attribute("rev")==null&&indices.Contains(index))){
-    var result=resolve("Shu kompyuterda\n"+String.Join("  ",rows[index])+"\n\nUmumiy ro‘yxatda\n"+String.Join("  ",values)+"\n\nUmumiy nusxa qabul qilinsinmi?\nHa — qabul qilish. Yo‘q — mahalliy nusxani yuborish. Bekor qilish — hozircha o‘tkazib yuborish.");
+    if(resolve==null)PreserveDraft(link,rows[index]);
+    var result=resolve==null?DialogResult.Yes:resolve("Shu kompyuterda\n"+String.Join("  ",rows[index])+"\n\nUmumiy ro‘yxatda\n"+String.Join("  ",values)+"\n\nUmumiy nusxa qabul qilinsinmi?\nHa — qabul qilish. Yo‘q — mahalliy nusxani yuborish. Bekor qilish — hozircha o‘tkazib yuborish.");
     if(result==DialogResult.Cancel)continue;
     if(result==DialogResult.No){
      if(link.Parent==null)links.Add(link);
@@ -193,23 +188,6 @@ partial class App {
    SaveHistory();
   }
   Filter();return count;
- }
- async void SyncClick(object sender,EventArgs args){
-  if(syncing||!shared||!Enabled)return;
-  syncing=true;syncButton.Text="Yangilanmoqda…";
-  Enabled=false;
-  try{
-   int count;
-   using(var c=SyncClient()){
-    string text=await c.DownloadStringTaskAsync(endpoint+"?t="+DateTime.UtcNow.Ticks);
-    count=Merge(text,prompt=>MessageBox.Show(this,prompt,"Tahrirlar farq qiladi",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button3));
-    remoteChanges=HasUpdates(text);
-   }
-   if(Pending())await Push();
-   status.Text="Yangilandi   "+count;
-   MessageBox.Show(this,"Yangilangan tashkilotlar soni  "+count+(Pending()?"\nYuborilmagan tahrirlar bor. Qayta yangilang.":""),"Ma’lumotlarni yangilash");
-  }catch(Exception){MessageBox.Show(this,"Sinxronlash tugamadi. Mahalliy yozuvlar saqlangan. Internetni tekshirib qayta urinib ko‘ring.");}
-  finally{Enabled=true;syncing=false;syncButton.Text="Ma’lumotlarni yangilash";RefreshSync();CheckData();Activate();}
  }
 }
 

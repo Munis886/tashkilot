@@ -47,12 +47,18 @@ partial class App {
   public string kind{get;set;} public string oldKind{get;set;} public bool remove{get;set;}
  }
  bool online,uploading,submitting;
+ bool cycleRunning;
  async Task SyncCycle(){
-  if(accessBusy||uploading||IsDisposed)return;
-  await RefreshAccess();
-  if(IsDisposed||!online)return;
-  if(!submitting)await UploadDrafts(item=>SendJson("?submit=1",item));
-  if(!IsDisposed)CheckData();
+  if(cycleRunning||IsDisposed)return;
+  cycleRunning=true;
+  try{
+   await RefreshAccess();
+   if(!online||!CanRefreshData())return;
+   QueueLegacyEdits();
+   await UploadDrafts(item=>SendJson("?submit=1",item));
+   await CheckData();
+  }catch(IOException){if(!IsDisposed)status.Text="Mahalliy tahrirlarni saqlash keyingi tekshiruvda takrorlanadi.";}
+  finally{cycleRunning=false;}
  }
  static string LocalPrefix{get{return testing?pathHistory+".test":UserFile+"."+Digest(Encoding.UTF8.GetBytes(credential));}}
  static string DraftPath{get{return LocalPrefix+".drafts";}}

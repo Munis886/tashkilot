@@ -10,9 +10,9 @@ Foydalanuvchiga sayt havolasini va Yuklab-olish-kaliti.txt ichidagi kalitni aloh
 
 Oddiy foydalanuvchi “Saqlash” orqali so‘rov yuboradi. Tasdiqqacha ro‘yxat o‘zgarmaydi. Doimiy ruxsat bilan tashkilot qo‘shish va tahrirlash darhol amalga oshadi. Faqat ko‘rish va nusxalash rolida tahrir yopiq. Adminlik yoqilganda dasturda so‘rovlarni tasdiqlash yoki rad etish, bevosita qo‘shish, tahrirlash va o‘chirish mumkin. Adminlik o‘chirilganda tanlangan rol amal qiladi.
 
-Tahrirlash oynasida “Yangi tashkilot” orqali yozuv qo‘shiladi. Dastur asosiy ro‘yxatdagi o‘zgarishlarni ochilganda va har daqiqada tekshiradi. Yangi ma’lumotlar avtomatik qo‘llanadi. Mahalliy tahrirlar to‘qnashsa yoki yuborilmagan bo‘lsa, “Ma’lumotlarni yangilash” tugmasidan foydalaning. 1.1.0 dan oldingi tahrirlar avtomatik yuborilmaydi.
+Tahrirlash oynasida “Yangi tashkilot” orqali yozuv qo‘shiladi. Dastur ochilganda va har daqiqada asosiy ro‘yxatdagi o‘zgarishlarni tekshiradi. Internet mavjud bo‘lsa, barcha rollar yangi ma’lumotlarni avtomatik oladi. Tahrirlash oynasi ochiq bo‘lsa, dastur ma’lumotlarni u yopilgandan keyingi tekshiruvda qo‘llaydi.
 
-Bir yozuv ikki joyda tahrirlansa, dastur ikkala nusxani ko‘rsatadi. “Ha” umumiy nusxani qabul qiladi. “Yo‘q” mahalliy nusxani yuboradi. “Bekor qilish” tanlovni keyinga qoldiradi.
+Serverdagi yozuv bilan mahalliy tahrir to‘qnashsa, asosiy ro‘yxatda server nusxasi ko‘rinadi. Yuborilmagan tahrirni “Tahrirlash” oynasidagi “[Navbat]” yozuvidan ochish mumkin.
 
 Admin o‘chirgan tashkilot yangilanish orqali boshqa nusxalardan ham olib tashlanadi. “Tarix”da faqat oxirgi bosilgan yoki tahrirlab saqlangan tashkilot ko‘rinadi. Qidirish va ro‘yxatni aylantirish tanlovni o‘zgartirmaydi. Tarix va rang rejimi har bir qurilmada alohida saqlanadi.
 

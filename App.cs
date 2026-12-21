@@ -184,11 +184,12 @@ partial class App:Form,IMessageFilter {
   style(form);
  }
  Panel FramedField(Control input,Panel parent){
-  var frame=new Panel{BackColor=Color.Transparent,TabStop=false};
+  var frame=new DocumentPanel{BackColor=Color.Transparent,TabStop=false};
   parent.Controls.Add(frame);frame.Controls.Add(input);
   frame.Resize+=delegate{
    input.Width=Math.Max(16,frame.ClientSize.Width-20);
    input.Location=new Point(10,Math.Max(2,(frame.Height-input.Height)/2));
+   frame.Invalidate(true);
   };
   frame.Paint+=(sender,e)=>{
    if(frame.Width<16||frame.Height<16)return;
@@ -299,14 +300,7 @@ partial class App:Form,IMessageFilter {
   updateButton.Visible=false;
   updateButton.Font=new Font("Segoe UI",9,FontStyle.Bold);
   captionHost.Controls.Add(updateButton);
-  syncButton=ActionButton("Ma’lumotlarni yangilash",0,0,218,SyncClick);
-  captionHost.Controls.Add(syncButton);
-  syncButton.Visible=false;
-  syncButton.Height=26;syncButton.Font=updateButton.Font;
-  syncButton.BackColor=Color.FromArgb(255,211,51);syncButton.ForeColor=Color.Black;
-  syncButton.FlatAppearance.MouseOverBackColor=Color.Gold;
-  RoundButton(syncButton);
-  updateButton.Left=224;
+  updateButton.Left=0;
   updateButton.BackColor=Color.FromArgb(25,103,226);
   updateButton.FlatAppearance.MouseOverBackColor=Color.FromArgb(40,125,244);
   updateButton.Height=26;
@@ -440,8 +434,7 @@ partial class App:Form,IMessageFilter {
     Array.Copy(chair,2,saved,2,3);
   }
   changed=indices;data=loaded;editsPath=file;types=savedTypes;
-  LoadContracts();shared=path==null;syncState=links;baseCount=originalCount;syncButton.Enabled=shared;
-  remoteChanges=false;RefreshSync();if(Visible&&!testing)CheckData();
+  LoadContracts();shared=path==null;syncState=links;baseCount=originalCount;
   workbook=Path.GetFileName(path);SetWindowTitle();
   if(shared)RefreshNotices();
   RefreshTypes();ClearFields();
@@ -760,7 +753,6 @@ partial class App:Form,IMessageFilter {
   }finally{if(File.Exists(temp))File.Delete(temp);}
   changed=indices;data=updated;types=nextTypes;syncState=links;
   if(shared)RefreshNotices();
-  RefreshSync();
   RefreshTypes();
  }
  void AfterSave(string[] old,string[] values){
@@ -877,7 +869,7 @@ partial class App:Form,IMessageFilter {
  int Measure(string value,Font font,int width){
   return TextRenderer.MeasureText(value==""?"—":value,font,new Size(width-54,10000),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
  }
- class DocumentPanel:Panel{public DocumentPanel(){DoubleBuffered=true;}}
+ class DocumentPanel:Panel{public DocumentPanel(){DoubleBuffered=true;ResizeRedraw=true;}}
  class Cell{
   public Rectangle Bounds;
   public string Key,Value;
@@ -1006,14 +998,13 @@ partial class App:Form,IMessageFilter {
  }
  void PlaceCaption(){
   if(captionHost.IsDisposed||IsDisposed||Disposing)return;
-  if((!updateAvailable&&!syncAvailable)||!Visible||WindowState==FormWindowState.Minimized){
+  if(!updateAvailable||!Visible||WindowState==FormWindowState.Minimized){
    captionHost.Hide();return;
   }
   var origin=PointToScreen(Point.Empty);
   int height=26;
   int margin=Math.Max(150,3*SystemInformation.CaptionButtonSize.Width+12);
-  updateButton.Left=syncAvailable?224:0;
-  int width=updateAvailable?updateButton.Left+130:218;
+  int width=updateButton.Width;
   captionHost.Bounds=new Rectangle(origin.X+ClientSize.Width-margin-width,origin.Y-height-3,width,height);
   if(!captionHost.Visible)captionHost.Show(this);
  }
@@ -1203,19 +1194,19 @@ partial class App:Form,IMessageFilter {
      window.ShowInTaskbar=false;window.StartPosition=FormStartPosition.Manual;
      window.Location=new Point(-8000,-8000);window.Show();
      ok &= !window.captionHost.Visible;
-     window.remoteChanges=true;window.RefreshSync();
-     ok &= window.syncButton.Visible&&!window.updateButton.Visible;
+     int startWidth=window.q[0].Parent.Width;
+     window.WindowState=FormWindowState.Maximized;Application.DoEvents();
+     ok &= window.q[0].Parent.Width>startWidth&&window.q[0].Width==window.q[0].Parent.ClientSize.Width-20;
+     window.WindowState=FormWindowState.Normal;Application.DoEvents();
      window.SetUpdate(true);
      ok &= window.captionHost.Visible&&window.updateButton.Visible&&window.captionHost.Bottom<=window.PointToScreen(Point.Empty).Y;
      int previous=window.captionHost.Left;
      window.Left+=50;
      ok &= window.captionHost.Left==previous+50;
      window.SetUpdate(false);
-     ok &= window.syncButton.Visible&&!window.updateButton.Visible;
-     window.remoteChanges=false;window.RefreshSync();
      ok &= !window.captionHost.Visible;
      window.SetUpdate(true);
-     ok &= window.updateButton.Left==0&&window.captionHost.Width==130&&!window.syncButton.Visible;
+     ok &= window.updateButton.Left==0&&window.captionHost.Width==130&&window.captionHost.Controls.Count==1;
      window.Close();
     }
     ok &= !IsNewer(Version.Parse(Release.Number))&&!IsNewer(new Version(0,0))&&IsNewer(new Version(9999,0));
@@ -1353,11 +1344,11 @@ partial class App:Form,IMessageFilter {
       ok &= client.bell.Size==new Size(33,28);
       using(var image=new Bitmap(33,28))client.bell.DrawToBitmap(image,client.bell.ClientRectangle);
       rev=r2;
-      ok &= !client.HasUpdates(id+"|"+rev)&&!client.syncAvailable;
+      ok &= !client.HasUpdates(id+"|"+rev);
       var row=client.SearchEditor("999999987").Single();
       ok &= client.OrgType(row)=="MTT"&&row.SequenceEqual(sample);
       client.SaveRecord(row,new[]{row[0],"Local","A","",""},"MTT");
-      ok &= client.syncAvailable;
+      ok &= client.Pending();
       string rev2=NewId(),other=id+"|"+rev2+"|"+Pack(id,rev2,sample,"Maktab");
       ok &= client.Merge(other,p=>DialogResult.Cancel)==0&&client.Pending()&&client.UnreadCount==2;
       ok &= client.Merge(other,p=>DialogResult.Yes)==1&&!client.Pending();
