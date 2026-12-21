@@ -15,3 +15,4 @@
 1.7.1|Administrator yaratgan token bilan 1 yoki 3 soat ichida 5 tagacha foydalanuvchi ro‘yxatdan o‘tishi mumkin.
 1.7.2|Admin panelida tokenlar saqlanadi. Token nomini tahrirlash, muddatini 1 yoki 3 soatga uzaytirish va o‘chirish mumkin. Foydalanuvchi yonida ro‘yxatdan o‘tish tokeni ko‘rsatiladi.
 1.7.3|Qo‘ng‘iroqcha oynasida o‘z bildirishnomalaringizni tozalashingiz mumkin. Administrator barcha foydalanuvchilar uchun ham tozalashi mumkin.
+1.7.4|Ro‘yxatdan o‘tishda tokendagi ortiqcha bo‘shliqlar olib tashlanadi. Dastur va admin panelida token ID ko‘rinadi. Kirish rad etilganda server javobiga mos xabar chiqadi.

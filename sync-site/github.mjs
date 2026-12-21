@@ -165,7 +165,8 @@ export async function profiles(db,req,admin,client){
   const slot="invite:"+invite;
   const invitation=users[slot]?open(key,users[slot]):null;
   const expires=invitation?.expires??raw.readUInt32BE()*1000;
-  if(invitation?.deleted||Date.now()>=expires)return reply("Expired",410);
+  if(invitation?.deleted)return reply("Revoked",410);
+  if(Date.now()>=expires)return reply("Expired",410);
   let uses=0;
   for(const profile of Object.values(users)){
    if(open(key,profile).invite===invite&&++uses>=5)return reply("Token limit reached",409);

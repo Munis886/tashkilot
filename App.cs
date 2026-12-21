@@ -1093,6 +1093,25 @@ partial class App:Form,IMessageFilter {
    return ValidName(name)?name:null;
   }catch(CryptographicException){return null;}
  }
+ static string InvitationText(string value){
+  return Regex.Replace(value,@"[\s\u200B\uFEFF]","");
+ }
+ static string InvitationReference(string value){
+  if(!Regex.IsMatch(value,@"\A[A-Za-z0-9_-]{43}\z"))return "";
+  byte[] raw=Convert.FromBase64String(value.Replace('-','+').Replace('_','/')+"=");
+  return Digest(raw).Substring(0,10).ToLowerInvariant();
+ }
+ static string RegistrationError(int code,string detail){
+  if(detail=="Invalid token")return "Token tasdiqlanmadi. Token ID ni administrator panelidagi ID bilan solishtiring va tokenni qayta nusxalang.";
+  if(code==403)return "Server kirish so‘rovini rad etdi (403). Dastur versiyasi va serverga ulanishni administrator bilan tekshiring.";
+  if(detail=="Deleted"||detail=="Revoked")return "Profil yoki token o‘chirilgan. Administratorga murojaat qiling.";
+  if(code==410)return "Token muddati tugagan. Administratordan token muddatini uzaytirishni so‘rang.";
+  if(code==423)return "Profil bloklangan. Administratorga murojaat qiling.";
+  if(detail=="Token limit reached")return "Tokenning beshta o‘rni band. Administratordan yangi token oling.";
+  if(code==409)return "Bu profil avval boshqa ism yoki token bilan ro‘yxatdan o‘tgan.";
+  if(code==400)return "Server ism yoki token formatini qabul qilmadi. Kiritilgan qiymatlarni tekshiring.";
+  return code==0?"Server bilan bog‘lanib bo‘lmadi. Ulanishni tekshiring.":"Server so‘rovni bajara olmadi (HTTP "+code+"). Qayta urinib ko‘ring.";
+ }
  static bool Register(){
   userName=ReadProfile(UserFile);
   if(userName!=null&&(File.Exists(UserFile+".id")||File.Exists(UserFile+".token"))){
@@ -1107,21 +1126,27 @@ partial class App:Form,IMessageFilter {
    var input=new TextBox{Left=30,Top=108,Width=412,Font=new Font("Segoe UI",13),MaxLength=50};
    var tokenLabel=new Label{Text="Administrator bergan token",Left=30,Top=151,Width=412,Height=24};
    var token=new TextBox{Left=30,Top=178,Width=412,UseSystemPasswordChar=true,MaxLength=128};
+   var reference=new Label{Left=30,Top=210,Width=252,Height=25};
+   var reveal=new CheckBox{Text="Tokenni ko‘rsatish",Left=292,Top=207,Width=150,Height=26};
+   reveal.CheckedChanged+=delegate{token.UseSystemPasswordChar=!reveal.Checked;};
+   token.TextChanged+=delegate{string id=InvitationReference(InvitationText(token.Text));reference.Text=id==""?"":"Token ID · "+id;};
    var info=new Label{Left=30,Top=217,Width=412,Height=64,Text="Internet va token faqat ro‘yxatdan o‘tishda talab qilinadi. Keyingi kirishda shu Windows profilida token so‘ralmaydi."};
    var note=new Label{Left=30,Top=282,Width=412,Height=56,ForeColor=Color.Firebrick};
    var submit=new Button{Text="Ro‘yxatdan o‘tish",Left=30,Top=344,Width=412,Height=42,BackColor=Color.FromArgb(0,132,128),ForeColor=Color.White,FlatStyle=FlatStyle.Flat,Font=new Font("Segoe UI",10,FontStyle.Bold),Cursor=Cursors.Hand};
    submit.FlatAppearance.BorderSize=0;
-   d.Controls.AddRange(new Control[]{title,label,input,tokenLabel,token,info,note,submit});d.AcceptButton=submit;
+   info.Top=238;info.Height=41;
+   d.Controls.AddRange(new Control[]{title,label,input,tokenLabel,token,reference,reveal,info,note,submit});d.AcceptButton=submit;
    submit.Click+=async delegate{
     string name=Regex.Replace(input.Text.Trim(),@"\s+"," ").Normalize();
     if(!ValidName(name)){note.Text="2–50 ta belgi kiriting. Nom harf yoki raqam bilan boshlansin.";input.Focus();return;}
-    string invite=token.Text.Trim();
+    string invite=InvitationText(token.Text);
     if(!Regex.IsMatch(invite,@"^[A-Za-z0-9_-]{43}$")){note.Text="Administrator bergan tokenni to‘liq kiriting.";token.Focus();return;}
     submit.Enabled=input.Enabled=token.Enabled=false;note.Text="Ro‘yxatdan o‘tilmoqda…";
     try{
      Directory.CreateDirectory(Path.GetDirectoryName(UserFile));
      string id=credential=GetCredential();
      using(var c=SyncClient()){
+      c.Headers[HttpRequestHeader.ContentType]="text/plain; charset=utf-8";
       string answer=await c.UploadStringTaskAsync(endpoint+"?users=1","POST",id+"|"+name+"|"+invite);
       if(d.IsDisposed)return;
       if(answer!="registered"){note.Text="Ro‘yxatdan o‘tish tasdiqlanmadi.";return;}
@@ -1130,9 +1155,12 @@ partial class App:Form,IMessageFilter {
     }catch(WebException ex){
      var response=ex.Response as HttpWebResponse;
      int code=response==null?0:(int)response.StatusCode;
-     if(!d.IsDisposed)note.Text=code==410?"Token muddati tugagan. Administratordan yangi token oling.":
-      code==409?"Tokenning 5 ta joyi band yoki bu profil avval ro‘yxatdan o‘tgan.":
-      code==403?"Token noto‘g‘ri. Administrator bergan tokenni tekshiring.":"Ro‘yxatdan o‘tilmadi. Ulanishni tekshirib, qayta urinib ko‘ring.";
+     string detail="";
+     if(response!=null)using(response){
+      try{using(var reader=new StreamReader(response.GetResponseStream())){char[] text=new char[96];detail=new string(text,0,reader.ReadBlock(text,0,text.Length)).Trim();}}
+      catch(IOException){}
+     }
+     if(!d.IsDisposed)note.Text=RegistrationError(code,detail);
     }
     catch(Exception){if(!d.IsDisposed)note.Text="Profilni saqlab bo‘lmadi. Qayta urinib ko‘ring.";}
     finally{if(!d.IsDisposed)submit.Enabled=input.Enabled=token.Enabled=true;}
@@ -1154,6 +1182,10 @@ partial class App:Form,IMessageFilter {
    using(var f=new App()){
     if(!test){Application.Run(f);return 0;}
     bool ok=f.pages.Count>400&&TestReportRows();
+    string example=new string('A',43);
+    ok &= InvitationReference(InvitationText(" "+example.Substring(0,20)+"\u200b\r\n"+example.Substring(20)))=="66687aadf8";
+    ok &= RegistrationError(403,"Denied")!=RegistrationError(403,"Invalid token");
+    ok &= RegistrationError(410,"Revoked")!=RegistrationError(410,"Expired");
     string tmpUser=pathHistory+".profile";
     ok &= ValidName("O‘ktam Yo‘ldoshev")&&ValidName("Мунис")&&!ValidName(" ")&&!ValidName("a|b")&&!ValidName(new string('a',51));
     SaveProfile(tmpUser,"O‘ktam Yo‘ldoshev");

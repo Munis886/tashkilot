@@ -34,11 +34,12 @@ $('form').onsubmit=async e=>{
  finally{button.disabled=false;}
 };
 const admin=$('#admin'), access=$('#access'), message=$('#message'), directory=$('#directory');
-let session='',pending,expiry;
+let session='',pending,expiry,tokenClock;
 function logout(){
  $('#inviteList').replaceChildren();$('#inviteStatus').textContent='';
  $('#generate').disabled=false;
  clearTimeout(expiry);
+ clearInterval(tokenClock);
  pending?.abort(); session=''; access.reset();
  $('#requests').replaceChildren();directory.hidden=true;access.hidden=false;
  $('#admin tbody').replaceChildren();message.textContent='';
@@ -58,18 +59,30 @@ $('#generate').onclick=async()=>{
 function tokenTitle(item){return item.name||'Token '+item.id.slice(0,10);}
 function renderTokens(invites,fmt,send){
  const list=$('#inviteList');list.replaceChildren();
+ clearInterval(tokenClock);
+ const refreshTimes=[];
  if(!invites.length)list.textContent='Saqlangan tokenlar yo‘q.';
  for(const item of invites){
   const card=document.createElement('div');card.className='review';card.id='invite-'+item.id;
   const title=document.createElement('strong');title.textContent=tokenTitle(item);
   const info=document.createElement('p');
-  info.textContent=item.used+'/5 o‘rin band · '+(item.expires<=Date.now()?'Muddati tugagan':'Amal qiladi')+' · '+fmt.format(item.expires)+' (Toshkent)';
+  const refresh=()=>{info.textContent=item.used+'/5 o‘rin band · '+(item.expires<=Date.now()?'Muddati tugagan':'Amal qiladi')+' · '+fmt.format(item.expires)+' (Toshkent)';};
+  refresh();refreshTimes.push(refresh);
   const field=document.createElement('input');field.readOnly=true;field.value=item.token;field.setAttribute('aria-label',title.textContent);
   card.append(title,info,field);
   function button(label,fn){
    const el=document.createElement('button');el.type='button';el.className='secondary';el.textContent=label;el.onclick=fn;card.append(el);return el;
   }
-  button('Nusxalash',async()=>{try{await navigator.clipboard.writeText(field.value);$('#inviteStatus').textContent='Token nusxalandi.';}catch{field.select();}});
+  const copyStatus=document.createElement('span');copyStatus.setAttribute('role','status');
+  button('Nusxalash',async()=>{
+   try{
+    await navigator.clipboard.writeText(field.value);
+    copyStatus.textContent='Token nusxalandi.';
+   }catch{
+    field.focus();field.select();
+    copyStatus.textContent='Token tanlandi. Nusxalash uchun Ctrl+C ni bosing.';
+   }
+  });
   button('Nomini tahrirlash',()=>{
    const name=prompt('Token nomi (80 belgigacha)',item.name);
    if(name!==null&&name.trim()!==item.name){
@@ -82,8 +95,11 @@ function renderTokens(invites,fmt,send){
    if(confirm(title.textContent+' o‘chirilsinmi? Shu token bilan yangi ro‘yxatdan o‘tish yopiladi.'))
     send('users=1&invite','DELETE',{id:item.id});
   }).className='reject';
-  list.append(card);
+  const reference=document.createElement('p');
+  reference.textContent='Token ID · '+item.id.slice(0,10);
+  card.append(reference,copyStatus);list.append(card);
  }
+ if(refreshTimes.length)tokenClock=setInterval(()=>refreshTimes.forEach(refresh=>refresh()),1000);
 }
 async function loadUsers(){
  pending?.abort();
