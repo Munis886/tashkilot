@@ -1,4 +1,4 @@
-param([switch]$SiteOnly)
+﻿param([switch]$SiteOnly)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 function Invoke-ReleaseGit {
@@ -13,7 +13,7 @@ if ((Invoke-ReleaseGit remote get-url --push origin) -ne $expected -or
 if (Invoke-ReleaseGit diff --cached --name-only) {throw 'Review staged changes first'}
 Invoke-ReleaseGit fetch origin main
 if ((Invoke-ReleaseGit rev-parse HEAD) -ne (Invoke-ReleaseGit rev-parse origin/main)) {throw 'Review local and remote commits before publishing'}
-$files=@('api/records.mjs','package.json','package-lock.json','vercel.json','.gitattributes','.github/workflows/sync.yml','.gitignore','.vscode/tasks.json','netlify.toml','App.cs','Sync.cs','Roles.cs','Notices.cs','Yangiliklar.txt','Build.ps1','Publish.ps1','Deploy.ps1','Qollanma.md','public/index.html','public/app.js','public/_headers','public/release.txt','public/package.bin','sync-site/bundle/records.mjs','sync-site/functions/records.mjs','sync-site/github.mjs','sync-site/github.test.mjs')
+$files=@('api/records.mjs','package.json','package-lock.json','vercel.json','.gitattributes','.github/workflows/sync.yml','.gitignore','.vscode/tasks.json','netlify.toml','App.cs','Sync.cs','Roles.cs','Notices.cs','ReportImport.cs','assets/logo.ico','assets/logo.png','Yangiliklar.txt','Build.ps1','Publish.ps1','Deploy.ps1','Qollanma.md','public/index.html','public/app.js','public/_headers','public/release.txt','public/package.bin','sync-site/bundle/records.mjs','sync-site/functions/records.mjs','sync-site/github.mjs','sync-site/github.test.mjs')
 $unexpected=Invoke-ReleaseGit ls-files | Where-Object {$_ -cnotin $files}
 if ($unexpected) {throw "Unexpected tracked files: $unexpected"}
 node --check api/records.mjs

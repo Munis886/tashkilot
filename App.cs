@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -108,16 +108,17 @@ partial class App:Form,IMessageFilter {
  int savedIndex;
  int savedPage;
  static string pathHistory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tashkilotlar","Tarix.xml");
- Font titleFont=new Font("Segoe UI",17,FontStyle.Bold), keyFont=new Font("Segoe UI",11,FontStyle.Bold),valueFont=new Font("Segoe UI",16,FontStyle.Bold);
+ Font titleFont=new Font("Segoe UI",16,FontStyle.Bold), keyFont=new Font("Segoe UI",9,FontStyle.Bold),valueFont=new Font("Segoe UI",13,FontStyle.Regular);
  Label count=new Label();
- Color navy=Color.FromArgb(20,47,73), teal=Color.FromArgb(0,116,108);
+ Color navy=Color.FromArgb(20,48,70), teal=Color.FromArgb(0,132,128);
  Label Caption(string value,int x,int y,int w,int h){
   var l=new Label{Text=value,Left=x,Top=y,Width=w,Height=h,TextAlign=ContentAlignment.MiddleLeft,ForeColor=navy};
   Controls.Add(l);return l;
  }
  Button ActionButton(string title,int x,int y,int w,EventHandler fn){
-  var b=new Button{Text=title,Left=x,Top=y,Width=w,Height=34,BackColor=teal,ForeColor=Color.White,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
-  b.FlatAppearance.BorderSize=0;b.Click+=fn;Controls.Add(b);return b;
+  var b=new Button{Text=title,Left=x,Top=y,Width=w,Height=38,BackColor=teal,ForeColor=Color.White,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,Font=new Font("Segoe UI",9.5f,FontStyle.Bold),UseVisualStyleBackColor=false};
+  b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(0,137,127);b.FlatAppearance.MouseDownBackColor=Color.FromArgb(0,92,86);
+  RoundButton(b);b.Click+=fn;Controls.Add(b);return b;
  }
  ComboBox mode=new ComboBox();
  Label status;
@@ -161,22 +162,62 @@ partial class App:Form,IMessageFilter {
  Color accent{get{return dark?Color.FromArgb(101,224,208):teal;}}
  static string ThemePath{get{return pathHistory+".theme";}}
  void StyleWindow(Form form){
-  form.BackColor=dark?Color.FromArgb(17,24,35):Color.FromArgb(242,246,249);
-  foreach(Control c in form.Controls){
-   if(c is Label){c.ForeColor=c==count?accent:ink;c.BackColor=form.BackColor;}
-   if(c is ComboBox||c is TextBox||c is ListBox){
-    c.BackColor=surface;c.ForeColor=ink;
-    if(c is ComboBox)((ComboBox)c).FlatStyle=FlatStyle.Flat;
-   }
+  form.BackColor=dark?Color.FromArgb(15,27,39):Color.FromArgb(241,247,248);
+  Action<Control> font=c=>{if(c.Font.Size<10)c.Font=new Font("Segoe UI",10,c.Font.Style);};
+  Action<Control> style=null;
+  style=c=>{
+   var label=c as Label;
+   if(Object.Equals(c.Tag,"surface"))c.BackColor=surface;
+   if(label!=null){label.ForeColor=Object.Equals(c.Tag,"brand")?Color.White:c==count?accent:ink;label.BackColor=Color.Transparent;}
+   var input=c as TextBox;
+   if(input!=null){input.BackColor=surface;input.ForeColor=ink;input.BorderStyle=Array.IndexOf(q,input)>=0?BorderStyle.None:BorderStyle.FixedSingle;font(input);}
+   var combo=c as ComboBox;
+   if(combo!=null){combo.BackColor=surface;combo.ForeColor=ink;combo.FlatStyle=FlatStyle.Flat;}
+   var list=c as ListBox;
+   if(list!=null){list.BackColor=surface;list.ForeColor=ink;list.BorderStyle=BorderStyle.FixedSingle;}
+   var button=c as Button;
+   if(button!=null){button.FlatStyle=FlatStyle.Flat;button.FlatAppearance.BorderSize=0;button.Cursor=Cursors.Hand;button.UseVisualStyleBackColor=false;button.Font=new Font("Segoe UI",9.5f,FontStyle.Bold);RoundButton(button);}
    var grid=c as DataGridView;
-   if(grid!=null){
-    grid.BackgroundColor=grid.DefaultCellStyle.BackColor=surface;
-    grid.DefaultCellStyle.ForeColor=ink;
-    grid.EnableHeadersVisualStyles=false;
-    grid.ColumnHeadersDefaultCellStyle.BackColor=navy;
-    grid.ColumnHeadersDefaultCellStyle.ForeColor=Color.White;
+   if(grid!=null){grid.BackgroundColor=grid.DefaultCellStyle.BackColor=surface;grid.DefaultCellStyle.ForeColor=ink;grid.DefaultCellStyle.SelectionBackColor=dark?Color.FromArgb(53,83,103):Color.FromArgb(215,239,235);grid.DefaultCellStyle.SelectionForeColor=ink;grid.GridColor=dark?Color.FromArgb(63,75,91):Color.FromArgb(225,232,238);grid.EnableHeadersVisualStyles=false;grid.ColumnHeadersDefaultCellStyle.BackColor=dark?Color.FromArgb(28,42,59):navy;grid.ColumnHeadersDefaultCellStyle.ForeColor=Color.White;grid.BorderStyle=BorderStyle.None;grid.CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal;}
+   foreach(Control child in c.Controls)style(child);
+  };
+  style(form);
+ }
+ Panel FramedField(Control input,Panel parent){
+  var frame=new Panel{BackColor=Color.Transparent,TabStop=false};
+  parent.Controls.Add(frame);frame.Controls.Add(input);
+  frame.Resize+=delegate{
+   input.Width=Math.Max(16,frame.ClientSize.Width-20);
+   input.Location=new Point(10,Math.Max(2,(frame.Height-input.Height)/2));
+  };
+  frame.Paint+=(sender,e)=>{
+   if(frame.Width<16||frame.Height<16)return;
+   var bounds=new Rectangle(1,1,frame.Width-3,frame.Height-3);
+   using(var path=new System.Drawing.Drawing2D.GraphicsPath()){
+    int d=14;
+    path.AddArc(bounds.Left,bounds.Top,d,d,180,90);
+    path.AddArc(bounds.Right-d,bounds.Top,d,d,270,90);
+    path.AddArc(bounds.Right-d,bounds.Bottom-d,d,d,0,90);
+    path.AddArc(bounds.Left,bounds.Bottom-d,d,d,90,90);path.CloseFigure();
+    e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+    using(var fill=new SolidBrush(surface))e.Graphics.FillPath(fill,path);
+    using(var pen=new Pen(frame.ContainsFocus?accent:(dark?Color.FromArgb(83,104,122):Color.FromArgb(178,200,206)),frame.ContainsFocus?2:1))e.Graphics.DrawPath(pen,path);
    }
-  }
+  };
+  input.Enter+=delegate{frame.Invalidate();};input.Leave+=delegate{frame.Invalidate();};
+  frame.Click+=delegate{input.Focus();};
+  return frame;
+ }
+ void StyleOptions(ComboBox combo){
+  combo.DrawMode=DrawMode.OwnerDrawFixed;combo.ItemHeight=25;
+  combo.DrawItem+=(sender,e)=>{
+   if(e.Index<0)return;
+   bool selected=(e.State&DrawItemState.Selected)!=0;
+   using(var fill=new SolidBrush(selected?teal:surface))e.Graphics.FillRectangle(fill,e.Bounds);
+   var bounds=e.Bounds;bounds.X+=6;bounds.Width-=8;
+   TextRenderer.DrawText(e.Graphics,combo.GetItemText(combo.Items[e.Index]),combo.Font,bounds,
+    selected?Color.White:ink,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+  };
  }
  void ChooseTheme(bool night){
   try{
@@ -214,29 +255,33 @@ partial class App:Form,IMessageFilter {
   string kind=OrgType(a);
   return typeFilter.SelectedIndex==1?kind=="":String.Equals(kind,(string)typeFilter.SelectedItem,StringComparison.OrdinalIgnoreCase);
  }
+ static readonly Icon BrandIcon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+ static PictureBox BrandMark(int x,int y){return new PictureBox{Bounds=new Rectangle(x,y,32,32),SizeMode=PictureBoxSizeMode.Zoom,Image=BrandIcon.ToBitmap()};}
  App(){
+  Icon=BrandIcon;
   Text="Tashkilotlar Plus  •  "+Release.Number+(userName==null?"":"  •  "+userName);Font=new Font("Segoe UI",10);
   BackColor=Color.FromArgb(242,246,249);StartPosition=FormStartPosition.CenterScreen;
   MinimumSize=new Size(960,540);ClientSize=new Size(1160,690);
   var heading=Caption("Tashkilotlar",22,20,175,45);
-  heading.Font=new Font("Segoe UI",19,FontStyle.Bold);
+  heading.Font=new Font("Segoe UI",20,FontStyle.Bold);
   SetupBell();
-  ActionButton("Sozlamalar",285,26,140,Settings);
+  var settings=ActionButton("Sozlamalar",285,26,140,Settings);
   int[] left={24,168,415,607}, widths={132,235,180,200};
-  Caption("Tashkilot turi",491,162,111,32);
+  var typeLabel=Caption("Tashkilot turi",491,162,111,32);
   typeFilter.SetBounds(603,165,186,30);
   typeFilter.DropDownWidth=260;
   typeFilter.Font=new Font("Segoe UI",11);
   typeFilter.SelectionChangeCommitted+=delegate{Filter();};
   Controls.Add(typeFilter);
+  var fieldLabels=new Label[q.Length];
   for(int i=0;i<q.Length;i++){
-   Caption(new[]{"INN (STIR)","Tashkilot nomi","Foydalanuvchi nomi","Telefon raqami"}[i],left[i],92,widths[i],24);
+   fieldLabels[i]=Caption(new[]{"INN (STIR)","Tashkilot nomi","Foydalanuvchi nomi","Telefon raqami"}[i],left[i],92,widths[i],24);
    q[i].SetBounds(left[i],119,widths[i],30);q[i].Font=new Font("Segoe UI",12);
    Controls.Add(q[i]);q[i].TextChanged+=delegate{Filter();};
   }
-  ActionButton("Tozalash",819,116,110,delegate{ClearFields();});
+  var clear=ActionButton("Tozalash",819,116,110,delegate{ClearFields();});
   count=Caption("",24,162,205,32);count.ForeColor=teal;
-  Caption("Nom yozuvi",235,162,100,32);
+  var scriptLabel=Caption("Nom yozuvi",235,162,100,32);
   mode.SetBounds(340,165,140,30);mode.DropDownStyle=ComboBoxStyle.DropDownList;
   mode.Items.AddRange(new[]{"Asl nusxa","Lotin","Кирилл"});mode.SelectedIndex=0;
   Controls.Add(mode);mode.SelectedIndexChanged+=delegate{RenderCards();};
@@ -291,6 +336,47 @@ partial class App:Form,IMessageFilter {
   board.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
   Controls.Add(board);
   try{dark=File.Exists(ThemePath)&&File.ReadAllText(ThemePath)=="dark";}catch(IOException){}
+  var sidebar=new Panel{Dock=DockStyle.Left,Width=168,BackColor=Color.FromArgb(27,43,70)};
+  Controls.Add(sidebar);
+  var brand=new Label{Text="Tashkilotlar Plus",Bounds=new Rectangle(53,16,113,52),
+   ForeColor=Color.White,Font=new Font("Segoe UI",13,FontStyle.Bold),Tag="brand"};
+  sidebar.Controls.Add(brand);sidebar.Controls.Add(BrandMark(13,23));
+  var import=ActionButton("+ Exceldan qo‘shish",0,0,144,ImportReport);
+  Button[] navigation={historyButton,edit,erase,requests,settings,import};
+  int[] rows={92,142,142,244,302,192};
+  for(int i=0;i<navigation.Length;i++){
+   var item=navigation[i];sidebar.Controls.Add(item);
+   item.SetBounds(12,rows[i],144,40);item.TextAlign=ContentAlignment.MiddleLeft;
+   item.Padding=new Padding(10,0,0,0);item.BackColor=Color.FromArgb(44,65,94);
+   RoundButton(item);
+  }
+  var filters=new Panel{Tag="surface"};
+  Controls.Add(filters);
+  foreach(Control item in fieldLabels.Cast<Control>().Concat(q).Concat(new Control[]{clear,typeLabel,typeFilter,scriptLabel,mode}))
+   filters.Controls.Add(item);
+  StyleOptions(typeFilter);StyleOptions(mode);
+  var searchFrames=q.Select(input=>FramedField(input,filters)).ToArray();
+  var typeFrame=FramedField(typeFilter,filters);var modeFrame=FramedField(mode,filters);
+  Action layout=delegate{
+   int x=sidebar.Width+18,w=ClientSize.Width-x-18;
+   heading.SetBounds(x,12,230,44);bell.SetBounds(ClientSize.Width-58,20,33,28);
+   filters.SetBounds(x,68,w,135);
+   int space=w-146, pos=14;
+   int[] percent={17,34,27,22};
+   for(int i=0;i<q.Length;i++){
+    int width=space*percent[i]/100;
+    fieldLabels[i].SetBounds(pos,10,width-10,23);
+    searchFrames[i].SetBounds(pos,34,width-10,37);pos+=width;
+   }
+   clear.SetBounds(w-122,32,108,38);
+   typeLabel.SetBounds(14,84,103,30);typeFrame.SetBounds(122,80,176,40);
+   scriptLabel.SetBounds(320,84,98,30);modeFrame.SetBounds(422,80,132,40);
+   count.SetBounds(x,208,210,32);status.SetBounds(x+218,208,w-218,32);
+   board.SetBounds(x,246,w-23,Math.Max(100,ClientSize.Height-260));
+   scroll.SetBounds(x+w-19,246,19,board.Height);
+  };
+  board.Anchor=scroll.Anchor=AnchorStyles.Top|AnchorStyles.Left;
+  layout();ClientSizeChanged+=delegate{layout();};
   StyleWindow(this);LoadData(null);
   board.SizeChanged+=delegate{RenderCards();};
   Shown+=delegate{Application.AddMessageFilter(this);q[0].Focus();};
@@ -354,7 +440,7 @@ partial class App:Form,IMessageFilter {
     Array.Copy(chair,2,saved,2,3);
   }
   changed=indices;data=loaded;editsPath=file;types=savedTypes;
-  shared=path==null;syncState=links;baseCount=originalCount;syncButton.Enabled=shared;
+  LoadContracts();shared=path==null;syncState=links;baseCount=originalCount;syncButton.Enabled=shared;
   remoteChanges=false;RefreshSync();if(Visible&&!testing)CheckData();
   workbook=Path.GetFileName(path);SetWindowTitle();
   if(shared)RefreshNotices();
@@ -407,7 +493,7 @@ partial class App:Form,IMessageFilter {
    label("INN (STIR)",370,122,230);
    label("Tashkilot turi",620,122,300);
    var kind=new ComboBox{Left=620,Top=148,Width=308,DropDownStyle=ComboBoxStyle.DropDown};
-   kind.Items.AddRange(AllTypes());
+   StyleOptions(kind);kind.Items.AddRange(AllTypes());
    d.Controls.Add(kind);
    var inn=new TextBox{Left=370,Top=148,Width=230};
    var remove=new Button{Text="Tashkilotni o‘chirish",Left=370,Top=485,Width=245,Height=40,BackColor=Color.Firebrick,ForeColor=Color.White};
@@ -758,11 +844,16 @@ partial class App:Form,IMessageFilter {
    int orgWidth=w-3*gap-phone;
    int top=Math.Max(82,Math.Max(Measure(name,titleFont,orgWidth),Measure(a[0],titleFont,phone))+54);
    var card=new Page{Top=offset};
-   Color pale=dark?Color.FromArgb(28,62,68):Color.FromArgb(224,241,242);
+   Color pale=dark?Color.FromArgb(30,58,67):Color.FromArgb(239,248,248);
    string kind=OrgType(a);
    Tile(card,(index+1)+". Tashkilot nomi"+(kind==""?"":"   •   "+kind),name,gap,gap,orgWidth,top,navy,true);
    Tile(card,"INN (STIR)",a[0],orgWidth+2*gap,gap,phone,top,navy,true);
    int y=top+2*gap;
+   List<string> numbers;
+   if(contracts.TryGetValue(a[0],out numbers)){
+    string value=String.Join(", ",numbers);int height=54+Measure(value,valueFont,w-2*gap);
+    Tile(card,"Shartnoma raqami",value,gap,y,w-2*gap,height,surface,false);y+=height+gap;
+   }
    for(int u=2,row=0;u<a.Length;u+=3,row++){
     int height=54+Math.Max(Measure(a[u],valueFont,person),
      Math.Max(Measure(a[u+1],valueFont,phone),Measure(a[u+2],valueFont,role)));
@@ -822,15 +913,15 @@ partial class App:Form,IMessageFilter {
    if(y>=board.Height)break;
    if(y+page.Height<=0)continue;
    var g=e.Graphics;
-   g.FillRectangle(dark?Brushes.Black:Brushes.LightGray,4,y+4,board.Width-6,page.Height);
-   using(var bg=new SolidBrush(dark?Color.FromArgb(49,64,82):Color.FromArgb(211,225,233)))g.FillRectangle(bg,0,y,board.Width-6,page.Height);
+   using(var shadow=new SolidBrush(dark?Color.FromArgb(10,20,30):Color.FromArgb(221,233,235)))g.FillRectangle(shadow,3,y+3,board.Width-6,page.Height);
+   using(var bg=new SolidBrush(dark?Color.FromArgb(37,51,64):Color.White))g.FillRectangle(bg,0,y,board.Width-6,page.Height);
    foreach(var cell in page.Cells){
     var r=cell.Bounds;r.Offset(0,y);
     if(r.Bottom<0||r.Top>=board.Height)continue;
     using(var brush=new SolidBrush(cell.Background))g.FillRectangle(brush,r);
     var flags=TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl;
     TextRenderer.DrawText(g,cell.Key,keyFont,new Rectangle(r.X+22,r.Y+10,r.Width-44,26),
-     cell.Header?Color.AliceBlue:accent,TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine);
+     cell.Header?Color.FromArgb(153,220,218):accent,TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine);
     TextRenderer.DrawText(g,cell.Value==""?"—":cell.Value,cell.Header?titleFont:valueFont,
      new Rectangle(r.X+22,r.Y+38,r.Width-44,r.Height-46),cell.Header?Color.White:ink,flags);
    }
@@ -1009,15 +1100,17 @@ partial class App:Form,IMessageFilter {
    if(userName!=null)return allowed;
   }
   using(var d=new Form{Text="Tashkilotlar Plus",ClientSize=new Size(472,408),StartPosition=FormStartPosition.CenterScreen,
-   FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Color.White,Font=new Font("Segoe UI",10)}){
-   var title=new Label{Text="Ro‘yxatdan o‘tish",Font=new Font("Segoe UI",18,FontStyle.Bold),Left=26,Top=20,Width=420,Height=44};
+   FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Color.FromArgb(241,247,248),Font=new Font("Segoe UI",10)}){
+   d.Icon=BrandIcon;d.Controls.Add(BrandMark(28,25));
+   var title=new Label{Text="Tashkilotlar Plus",ForeColor=Color.FromArgb(20,48,70),Font=new Font("Segoe UI",20,FontStyle.Bold),Left=70,Top=20,Width=365,Height=44};
    var label=new Label{Text="Foydalanuvchi nomi",Left=30,Top=80,Width=410,Height=24};
    var input=new TextBox{Left=30,Top=108,Width=412,Font=new Font("Segoe UI",13),MaxLength=50};
    var tokenLabel=new Label{Text="Administrator bergan token",Left=30,Top=151,Width=412,Height=24};
    var token=new TextBox{Left=30,Top=178,Width=412,UseSystemPasswordChar=true,MaxLength=128};
    var info=new Label{Left=30,Top=217,Width=412,Height=64,Text="Internet va token faqat ro‘yxatdan o‘tishda talab qilinadi. Keyingi kirishda shu Windows profilida token so‘ralmaydi."};
    var note=new Label{Left=30,Top=282,Width=412,Height=56,ForeColor=Color.Firebrick};
-   var submit=new Button{Text="Ro‘yxatdan o‘tish",Left=30,Top=344,Width=412,Height=42,BackColor=Color.Teal,ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
+   var submit=new Button{Text="Ro‘yxatdan o‘tish",Left=30,Top=344,Width=412,Height=42,BackColor=Color.FromArgb(0,132,128),ForeColor=Color.White,FlatStyle=FlatStyle.Flat,Font=new Font("Segoe UI",10,FontStyle.Bold),Cursor=Cursors.Hand};
+   submit.FlatAppearance.BorderSize=0;
    d.Controls.AddRange(new Control[]{title,label,input,tokenLabel,token,info,note,submit});d.AcceptButton=submit;
    submit.Click+=async delegate{
     string name=Regex.Replace(input.Text.Trim(),@"\s+"," ").Normalize();
@@ -1060,7 +1153,7 @@ partial class App:Form,IMessageFilter {
    if(test)pathHistory=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".xml");
    using(var f=new App()){
     if(!test){Application.Run(f);return 0;}
-    bool ok=f.pages.Count>400;
+    bool ok=f.pages.Count>400&&TestReportRows();
     string tmpUser=pathHistory+".profile";
     ok &= ValidName("O‘ktam Yo‘ldoshev")&&ValidName("Мунис")&&!ValidName(" ")&&!ValidName("a|b")&&!ValidName(new string('a',51));
     SaveProfile(tmpUser,"O‘ktam Yo‘ldoshev");
@@ -1256,6 +1349,8 @@ partial class App:Form,IMessageFilter {
   }catch(Exception ex){if(test)File.WriteAllText("test.txt",ex.ToString());else MessageBox.Show(ex.Message);return 2;}
  }
 }
+
+
 
 
 
