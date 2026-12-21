@@ -36,7 +36,7 @@ $('form').onsubmit=async e=>{
 const admin=$('#admin'), access=$('#access'), message=$('#message'), directory=$('#directory');
 let session='',pending,expiry;
 function logout(){
- $('#invite').value='';$('#issued').hidden=true;$('#inviteStatus').textContent='';
+ $('#inviteList').replaceChildren();$('#inviteStatus').textContent='';
  $('#generate').disabled=false;
  clearTimeout(expiry);
  pending?.abort(); session=''; access.reset();
@@ -45,24 +45,46 @@ function logout(){
 }
 $('#generate').onclick=async()=>{
  const signal=pending.signal, status=$('#inviteStatus');
- $('#generate').disabled=true;$('#issued').hidden=true;$('#invite').value='';
- $('#copyInvite').textContent='Nusxalash';status.textContent='Token yaratilmoqda…';
+ $('#generate').disabled=true;status.textContent='Token yaratilmoqda…';
  try{
   const res=await fetch('/api/records?users=1&invite=1',{method:'POST',cache:'no-store',signal,
    headers:{Authorization:'Bearer '+session},body:$('#hours').value});
   if(!res.ok)throw Error();
-  const {token,expires}=await res.json();
   if(signal.aborted)return;
-  $('#invite').value=token;$('#issued').hidden=false;
-  status.textContent='Toshkent vaqti bilan '+new Date(expires).toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent'})+' gacha amal qiladi.';
+  status.textContent='Token yaratildi.';await loadUsers();
  }catch{if(!signal.aborted)status.textContent='Token yaratilmadi. Qayta urinib ko‘ring.';}
  finally{$('#generate').disabled=false;}
 };
-$('#copyInvite').onclick=async()=>{
- const field=$('#invite');
- try{await navigator.clipboard.writeText(field.value);$('#copyInvite').textContent='Nusxalandi';}
- catch{field.select();$('#copyInvite').textContent='Ctrl+C ni bosing';}
-};
+function tokenTitle(item){return item.name||'Token '+item.id.slice(0,10);}
+function renderTokens(invites,fmt,send){
+ const list=$('#inviteList');list.replaceChildren();
+ if(!invites.length)list.textContent='Saqlangan tokenlar yo‘q.';
+ for(const item of invites){
+  const card=document.createElement('div');card.className='review';card.id='invite-'+item.id;
+  const title=document.createElement('strong');title.textContent=tokenTitle(item);
+  const info=document.createElement('p');
+  info.textContent=item.used+'/5 o‘rin band · '+(item.expires<=Date.now()?'Muddati tugagan':'Amal qiladi')+' · '+fmt.format(item.expires)+' (Toshkent)';
+  const field=document.createElement('input');field.readOnly=true;field.value=item.token;field.setAttribute('aria-label',title.textContent);
+  card.append(title,info,field);
+  function button(label,fn){
+   const el=document.createElement('button');el.type='button';el.className='secondary';el.textContent=label;el.onclick=fn;card.append(el);return el;
+  }
+  button('Nusxalash',async()=>{try{await navigator.clipboard.writeText(field.value);$('#inviteStatus').textContent='Token nusxalandi.';}catch{field.select();}});
+  button('Nomini tahrirlash',()=>{
+   const name=prompt('Token nomi (80 belgigacha)',item.name);
+   if(name!==null&&name.trim()!==item.name){
+    if(name.trim().length>80){alert('Nom 80 belgigacha bo‘lishi mumkin.');return;}
+    send('users=1&invite','PATCH',{id:item.id,name:name.trim()});
+   }
+  });
+  for(const hours of [1,3])button('+'+hours+' soat',()=>send('users=1&invite','PATCH',{id:item.id,hours}));
+  button('O‘chirish',()=>{
+   if(confirm(title.textContent+' o‘chirilsinmi? Shu token bilan yangi ro‘yxatdan o‘tish yopiladi.'))
+    send('users=1&invite','DELETE',{id:item.id});
+  }).className='reject';
+  list.append(card);
+ }
+}
 async function loadUsers(){
  pending?.abort();
  const req=new AbortController();pending=req;
@@ -73,6 +95,9 @@ async function loadUsers(){
   });
   if(!res.ok)throw Error(String(res.status));
   const users=await res.json();
+  const tokenResponse=await fetch('/api/records?users=1&invite=1',{cache:'no-store',signal:req.signal,headers:{Authorization:'Bearer '+session}});
+  if(!tokenResponse.ok)throw Error(String(tokenResponse.status));
+  const invites=await tokenResponse.json();
   const review=await fetch('/api/records?requests=1',{cache:'no-store',signal:req.signal,headers:{Authorization:'Bearer '+session}});
   if(!review.ok)throw Error(String(review.status));
   const requests=await review.json();
@@ -95,6 +120,7 @@ async function loadUsers(){
    }finally{directory.inert=false;}
   };
   const cards=$('#requests');cards.replaceChildren();
+  renderTokens(invites,fmt,send);
   $('#pendingTitle').textContent='Tasdiqlash so‘rovlari · '+requests.length;
   for(const p of requests){
    const card=document.createElement('div');card.className='review';
@@ -116,6 +142,12 @@ async function loadUsers(){
   for(const user of users){
    const row=body.insertRow();
    row.insertCell().textContent=user.name;
+   const origin=document.createElement('small');origin.style.display='block';origin.style.color='#466170';
+   const invite=invites.find(item=>item.id===user.inviteId);
+   if(invite){
+    const link=document.createElement('a');link.href='#invite-'+invite.id;link.textContent=tokenTitle(invite);origin.append(link);
+   }else origin.textContent=user.inviteId?'Arxiv ID · '+user.inviteId.slice(0,10):'Token qaydi yo‘q';
+   row.cells[0].append(origin);
    row.insertCell().textContent=fmt.format(new Date(user.date));
    const role=document.createElement('select'),toggle=document.createElement('input');
    for(const [id,title] of [['normal','Oddiy foydalanuvchi'],['permanent','Doimiy ruxsat'],['view','Faqat ko‘rish va nusxalash']])role.add(new Option(title,id));

@@ -29,6 +29,8 @@ summary{cursor:pointer;font-weight:650;color:#00685f}
 #admin .review{margin:14px 0;padding:18px;border:1px solid #c1d0da;border-radius:14px}
 #admin .review p{white-space:pre-wrap;color:#142f49;overflow-wrap:anywhere}
 #admin .review button{margin-top:8px}
+#admin section.review{color:#142f49;background:#f6fafb}
+#inviteList .review{background:white}
 #admin .reject{background:#9c2938}
 #admin .hint{font-size:14px;color:#466170}
 #admin button:disabled{opacity:.55;cursor:wait}
@@ -58,11 +60,8 @@ summary{cursor:pointer;font-weight:650;color:#00685f}
 <label for="hours">Amal qilish muddati</label>
 <select id="hours"><option value="1">1 soat</option><option value="3">3 soat</option></select>
 <button type="button" id="generate">Token yaratish</button>
-<div id="issued" hidden>
-<input id="invite" aria-label="Ro‘yxatdan o‘tish tokeni" readonly autocomplete="off">
-<button type="button" class="secondary" id="copyInvite">Nusxalash</button>
-</div>
 <p id="inviteStatus" aria-live="polite"></p>
+<div id="inviteList"></div>
 </section>
 <h2 id="pendingTitle">Tasdiqlash so‘rovlari</h2>
 <div id="requests"></div>

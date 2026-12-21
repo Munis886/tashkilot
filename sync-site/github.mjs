@@ -63,22 +63,62 @@ import {createHmac,timingSafeEqual} from "node:crypto";
 function inviteTag(key,body){
  return createHmac("sha256",key).update("registration-v1:").update(body).digest().subarray(0,16);
 }
-export async function profiles(db,req,admin,client){
- if(new URL(req.url).searchParams.has("invite")){
-  if(!admin||req.method!=="POST")return reply("Denied",403);
+const inviteId=raw=>createHash("sha256").update(raw).digest("hex");
+async function manageInvites(db,req){
+ const key=await secret(db);
+ if(req.method==="GET"){
+  const rows=await db.get("profiles",{type:"json"})||{};
+  const list=[],usage=new Map();
+  for(const [id,cipher] of Object.entries(rows)){
+   const entry=open(key,cipher);
+   if(id.startsWith("invite:")){
+    if(!entry.deleted)list.push({...entry,id:id.slice(7)});
+   }else if(entry.invite)usage.set(entry.invite,(usage.get(entry.invite)||0)+1);
+  }
+  return json(list.sort((a,b)=>b.created-a.created).map(x=>({...x,used:usage.get(x.id)||0})));
+ }
+ let id,created,change;
+ if(req.method==="POST"){
   const hours=await req.text();
   if(!["1","3"].includes(hours))return reply("Invalid",400);
   const body=randomBytes(16);
   const until=Math.floor(Date.now()/1000)+Number(hours)*3600;
   body.writeUInt32BE(until);
-  const token=Buffer.concat([body,inviteTag(await secret(db),body)]).toString("base64url");
-  return json({token,expires:until*1000});
+  const raw=Buffer.concat([body,inviteTag(key,body)]);
+  id=inviteId(raw);
+  created={token:raw.toString("base64url"),name:"",created:Date.now(),expires:until*1000};
+ }else if(req.method==="PATCH"||req.method==="DELETE"){
+  try{change=await req.json();}catch{return reply("Invalid",400);}
+  id=change?.id;
+  if(typeof id!=="string"||!(/^[a-f0-9]{64}$/).test(id))return reply("Invalid",400);
+  if(req.method==="PATCH"&&!(typeof change.name==="string"&&change.name.trim().length<=80)&&![1,3].includes(change.hours))return reply("Invalid",400);
+ }else return reply("Method",405);
+ const slot="invite:"+id;
+ for(let attempt=0;attempt<6;attempt++){
+  const stored=await db.getWithMetadata("profiles",{type:"json"});
+  const rows=stored?.data||{};
+  let entry=created;
+  if(!created){
+   if(!rows[slot])return reply("Missing",404);
+   entry=open(key,rows[slot]);
+   if(entry.deleted)return reply("Deleted",410);
+   if(req.method==="DELETE")entry={deleted:true};
+   else if([1,3].includes(change.hours))entry.expires=Math.max(Date.now(),entry.expires)+change.hours*3600000;
+   else entry.name=change.name.trim();
+  }
+  rows[slot]=seal(key,entry);
+  if((await db.set("profiles",JSON.stringify(rows),stored?{onlyIfMatch:stored.etag}:{onlyIfNew:true})).modified)
+   return created?json({...created,id}):reply("ok");
  }
+ return reply("Busy",503);
+}
+export async function profiles(db,req,admin,client){
+ if(new URL(req.url).searchParams.has("invite"))return admin?manageInvites(db,req):reply("Denied",403);
  if(req.method==="GET"){
   if(!admin)return reply("Denied",403);
   const data=await db.get("profiles",{type:"json"})||{};
   const key=await secret(db);
-  const list=Object.entries(data).filter(([id])=>id.length===32).map(([id,v])=>publicProfile(key,id,v)).sort((a,b)=>b.date.localeCompare(a.date));
+  const list=Object.entries(data).filter(([id])=>id.length===32).map(([id,v])=>({...publicProfile(key,id,v),inviteId:open(key,v).invite||null})).sort((a,b)=>b.date.localeCompare(a.date));
   return Response.json(list,{headers:{"Cache-Control":"no-store"}});
  }
  if((req.method==="PATCH"||req.method==="DELETE")&&admin){
@@ -111,7 +151,7 @@ export async function profiles(db,req,admin,client){
  const raw=Buffer.from(parts[2],"base64url");
  if(raw.length!==32||raw.toString("base64url")!==parts[2]||
     !timingSafeEqual(raw.subarray(16),inviteTag(key,raw.subarray(0,16))))return reply("Invalid token",403);
- const invite=createHash("sha256").update(raw).digest("hex");
+ const invite=inviteId(raw);
  const value=seal(key,{name,date:new Date().toISOString(),invite});
  for(let i=0;i<6;i++){
   const existing=await db.getWithMetadata("profiles",{type:"json"});
@@ -122,12 +162,16 @@ export async function profiles(db,req,admin,client){
    if(saved.blocked)return reply("Blocked",423);
    return saved.name===name&&saved.invite===invite?reply("registered"):reply("conflict",409);
   }
-  if(Date.now()>=raw.readUInt32BE()*1000)return reply("Expired",410);
+  const slot="invite:"+invite;
+  const invitation=users[slot]?open(key,users[slot]):null;
+  const expires=invitation?.expires??raw.readUInt32BE()*1000;
+  if(invitation?.deleted||Date.now()>=expires)return reply("Expired",410);
   let uses=0;
   for(const profile of Object.values(users)){
    if(open(key,profile).invite===invite&&++uses>=5)return reply("Token limit reached",409);
   }
   users[id]=value;
+  if(!invitation)users[slot]=seal(key,{token:parts[2],name:"",created:Date.now(),expires});
   const result=await db.set("profiles",JSON.stringify(users),existing?{onlyIfMatch:existing.etag}:{onlyIfNew:true});
   if(result.modified)return reply("registered");
  }

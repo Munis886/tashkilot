@@ -59,6 +59,26 @@ assert.equal((await profiles(userDB,removeUser,true,false)).status,200);
 assert.equal((await signup("Sixth",true,one.token,"0")).status,409);
 assert.equal((await signup("Sixth",true,three.token,"0")).status,200);
 console.log("Five-profile token limit, concurrent signup, retries and deletion passed");
+const manageToken=(method,body,admin=true)=>profiles(userDB,new Request(url+"?invite=1",{method,body:body?JSON.stringify(body):undefined}),admin,!admin);
+const listTokens=async()=> (await manageToken("GET")).json();
+assert.equal((await manageToken("GET",null,false)).status,403);
+assert.equal((await manageToken("DELETE",{id:one.id},false)).status,403);
+assert.equal((await listTokens()).find(i=>i.token===one.token).used,5);
+assert.equal(names[0].inviteId,one.id);
+assert.equal((await manageToken("PATCH",{id:three.id,name:"Guruh"})).status,200);
+try{
+ Date.now=()=>three.expires+500;
+ assert.equal((await signup("Next",true,three.token,"1")).status,410);
+ assert.equal((await manageToken("PATCH",{id:three.id,hours:3})).status,200);
+ const renewed=(await listTokens()).find(i=>i.id===three.id);
+ assert.equal(renewed.name,"Guruh");
+ assert.equal(renewed.expires,Date.now()+10800000);
+ assert.equal((await signup("Next",true,three.token,"1")).status,200);
+ assert.equal((await manageToken("DELETE",{id:three.id})).status,200);
+ assert.equal((await signup("Another",true,three.token,"2")).status,410);
+ assert(!(await listTokens()).some(i=>i.id===three.id));
+}finally{Date.now=clock;}
+console.log("Saved tokens, user attribution, rename, expiry extension and deletion passed");
 console.log("Registration, encryption, duplicate and access checks passed");
 import {actions} from './github.mjs';
 function storeMock(){
