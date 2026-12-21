@@ -209,16 +209,42 @@ export async function actions(db,registry,req,root,client){
  const params=new URL(req.url).searchParams;
  const token=req.headers.get("x-profile")||"";
  let person;
+ let clearNotices;
  if(client&&/^[a-f0-9]{32}$/.test(token)){
   const users=await registry.get("profiles",{type:"json"});
   if(users?.[profileKey(token)])return reply("Deleted",410);
   const record=users?.[token];
-  if(record)person=publicProfile(await secret(registry),token,record);
+  if(record){
+   const key=await secret(registry);
+   person=publicProfile(key,token,record);
+   if(users.notificationClear)clearNotices=open(key,users.notificationClear);
+  }
   if(person?.blocked)return reply("Blocked",423);
  }
  const admin=root||person?.admin;
  if(!root&&!person)return reply("Profile required",403);
- if(params.has("me"))return person?json(person):reply("Denied",403);
+ if(params.has("me"))return person?json({...person,clearNotices}):reply("Denied",403);
+ if(params.has("clearNotices")){
+  if(!admin)return reply("Denied",403);
+  if(req.method!=="POST")return reply("Method",405);
+  const {release}=await req.json();
+  if(typeof release!=="string"||!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(release))return reply("Invalid",400);
+  const key=await secret(registry);
+  for(let attempt=0;attempt<6;attempt++){
+   const stored=await registry.getWithMetadata("profiles",{type:"json"});
+   const users=stored?.data||{};
+   if(!root){
+    const actor=users[token]&&open(key,users[token]);
+    if(!actor?.admin||actor.blocked)return reply("Denied",403);
+   }
+   const previous=users.notificationClear&&open(key,users.notificationClear);
+   const marker={at:Math.max(Date.now(),previous?.at||0),release};
+   if(previous&&previous.release.localeCompare(release,"en",{numeric:true})>0)marker.release=previous.release;
+   users.notificationClear=seal(key,marker);
+   if((await registry.set("profiles",JSON.stringify(users),stored?{onlyIfMatch:stored.etag}:{onlyIfNew:true})).modified)return json(marker);
+  }
+  return reply("Busy",503);
+ }
  const reviewing=params.has("requests");
  if(reviewing&&!admin)return reply("Denied",403);
  const key=await secret(db);

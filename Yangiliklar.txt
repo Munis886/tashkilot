@@ -14,3 +14,4 @@
 1.7.0|Yangi logotip, yon menyu va qidiruv maydonlari qo‘shildi. / “+ Exceldan qo‘shish” orqali hisobotdagi tashkilotlar STIR bo‘yicha solishtiriladi. Shartnoma raqamlari import qilingan kompyuterda tashkilot kartasida ko‘rinadi.
 1.7.1|Administrator yaratgan token bilan 1 yoki 3 soat ichida 5 tagacha foydalanuvchi ro‘yxatdan o‘tishi mumkin.
 1.7.2|Admin panelida tokenlar saqlanadi. Token nomini tahrirlash, muddatini 1 yoki 3 soatga uzaytirish va o‘chirish mumkin. Foydalanuvchi yonida ro‘yxatdan o‘tish tokeni ko‘rsatiladi.
+1.7.3|Qo‘ng‘iroqcha oynasida o‘z bildirishnomalaringizni tozalashingiz mumkin. Administrator barcha foydalanuvchilar uchun ham tozalashi mumkin.

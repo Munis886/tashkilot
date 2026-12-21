@@ -10,7 +10,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Web.Script.Serialization;
 partial class App {
- class Profile {public string name{get;set;} public bool admin{get;set;} public string role{get;set;}}
+ class NotificationClear {public long at{get;set;} public string release{get;set;}}
+ class Profile {public string name{get;set;} public bool admin{get;set;} public string role{get;set;} public NotificationClear clearNotices{get;set;}}
  class Proposal {
   public string rev{get;set;} public string who{get;set;} public string[] values{get;set;}
   public string detail{get;set;} public string date{get;set;} public string kind{get;set;}
@@ -159,6 +160,7 @@ partial class App {
     if(IsDisposed)return;
     canDelete=me.admin;canEdit=me.admin||me.role=="normal"||me.role=="permanent";
     online=true;
+    ApplyNotificationClear(me.clearNotices);
     try{
      string access=canEdit?"edit":"view";
      if(ReadProfile(LocalPrefix+".access")!=access)WriteProtected(LocalPrefix+".access",access);

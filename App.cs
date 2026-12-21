@@ -1334,6 +1334,16 @@ partial class App:Form,IMessageFilter {
       var packet=new {values=sample,kind="Maktab",removed=true,events=new[]{new {rev=deletion,who="Admin",at=DateTime.UtcNow.ToString("o"),title="Deleted",detail="Test"}}};
       string encoded=Convert.ToBase64String(Encoding.UTF8.GetBytes(json.Serialize(packet)));
       ok &= client.Merge(id+"|"+deletion+"|~"+encoded,p=>DialogResult.Cancel)==1&&!client.SearchEditor("999999987").Any();
+      client.DismissLocal();
+      ok &= client.inbox.Count==0&&client.UnreadCount==0;
+      using(var reopened=new App()){
+       reopened.canDelete=true;reopened.RefreshNotices();
+       ok &= reopened.inbox.Count==0;
+      }
+      client.ApplyNotificationClear(new NotificationClear{at=(long)(DateTime.UtcNow-new DateTime(1970,1,1)).TotalMilliseconds,release=Release.Number});
+      client.syncState.Elements("link").First().Add(new XElement("notice",new XAttribute("id",NewId()),new XAttribute("at",client.clearedThrough+1),"Test"));
+      client.RefreshNotices();ok &= client.UnreadCount==1;
+      File.Delete(client.NoticeSettings);
       File.Delete(client.seenFile);
       File.Delete(client.editsPath);
      }

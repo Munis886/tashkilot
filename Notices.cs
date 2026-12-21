@@ -15,6 +15,37 @@ partial class App {
  readonly HashSet<string> seen=new HashSet<string>();
  readonly string seenFile=pathHistory+".notifications.xml";
  readonly ToolTip bellTip=new ToolTip();
+ readonly HashSet<string> dismissed=new HashSet<string>();
+ long clearedThrough;
+ Version clearedRelease=new Version(0,0);
+ event Action InboxChanged;
+ string NoticeSettings{get{return LocalPrefix+".inbox.xml";}}
+ void SaveNoticeSettings(IEnumerable<string> ids,long ticks,Version version){
+  string path=NoticeSettings,tmp=path+"."+Guid.NewGuid()+".tmp";
+  Directory.CreateDirectory(Path.GetDirectoryName(path));
+  try{
+   new XElement("inbox",new XAttribute("through",ticks),new XAttribute("release",version.ToString()),
+    ids.Select(id=>new XElement("dismissed",id))).Save(tmp);
+   if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);
+  }finally{if(File.Exists(tmp))File.Delete(tmp);}
+ }
+ void DismissLocal(){
+  var ids=new HashSet<string>(dismissed);
+  ids.UnionWith(inbox.Select(n=>(string)n.Attribute("id")));
+  SaveNoticeSettings(ids,clearedThrough,clearedRelease);
+  dismissed.UnionWith(ids);RefreshNotices();
+ }
+ void ApplyNotificationClear(NotificationClear marker){
+  if(marker==null)return;
+  Version version;
+  if(!Version.TryParse(marker.release,out version))return;
+  long ticks=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddMilliseconds(marker.at).Ticks;
+  if(ticks<=clearedThrough&&version<=clearedRelease)return;
+  ticks=Math.Max(ticks,clearedThrough);
+  if(version<clearedRelease)version=clearedRelease;
+  SaveNoticeSettings(dismissed,ticks,version);
+  clearedThrough=ticks;clearedRelease=version;RefreshNotices();
+ }
  static XElement PrivateHistory(XElement state){
   var copy=new XElement(state);
   foreach(var link in copy.Elements("link").Where(l=>l.HasElements)){
@@ -85,6 +116,12 @@ partial class App {
    try{foreach(var item in XElement.Load(seenFile).Elements("id"))seen.Add(item.Value);}
    catch(System.Xml.XmlException){}
   }
+  if(File.Exists(NoticeSettings)){
+   var settings=XElement.Load(NoticeSettings);
+   clearedThrough=(long)settings.Attribute("through");
+   clearedRelease=Version.Parse((string)settings.Attribute("release"));
+   dismissed.UnionWith(settings.Elements("dismissed").Select(n=>n.Value));
+  }
  }
  void RefreshNotices(){
   inbox.Clear();
@@ -94,6 +131,7 @@ partial class App {
     int split=line.IndexOf('|');
     if(split<1)continue;
     string v=line.Substring(0,split);
+    if(Version.Parse(v)<=clearedRelease)continue;
     if(v!=Release.Number&&!seen.Contains("release-"+v))continue;
     inbox.Add(new XElement("notice",new XAttribute("id","release-"+v),new XAttribute("title","Tashkilotlar Plus  ·  "+v),
       new XAttribute("who","Dastur yangilandi"),line.Substring(split+1).Replace(" / ",Environment.NewLine)));
@@ -101,7 +139,9 @@ partial class App {
   }
   inbox.Reverse();
   if(canDelete)inbox.AddRange(syncState.Elements("link").Elements("notice").OrderByDescending(Stamp));
+  inbox.RemoveAll(n=>dismissed.Contains((string)n.Attribute("id"))||(Stamp(n)>0&&Stamp(n)<=clearedThrough));
   UpdateBadge();
+  if(InboxChanged!=null)InboxChanged();
  }
  void UpdateBadge(){
   bell.AccessibleName="Bildirishnomalar · "+UnreadCount+" ta o‘qilmagan";
@@ -143,14 +183,31 @@ partial class App {
   using(var d=new Form{Text="Bildirishnomalar",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(750,510),
    MinimumSize=new Size(540,350),BackColor=BackColor,Font=Font,MinimizeBox=false}){
    var heading=new Label{Text="Bildirishnomalar   ·   "+inbox.Count,Left=18,Top=14,Width=470,Height=38,ForeColor=ink,Font=titleFont};
-   var list=new RichTextBox{Left=18,Top=62,Width=714,Height=427,ReadOnly=true,BorderStyle=BorderStyle.None,
+   var list=new RichTextBox{Left=18,Top=62,Width=714,Height=373,ReadOnly=true,BorderStyle=BorderStyle.None,
     BackColor=surface,ForeColor=ink,DetectUrls=false,ScrollBars=RichTextBoxScrollBars.Vertical,
     Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Bottom};
-   d.Controls.AddRange(new Control[]{heading,list});
+   var mine=new Button{Text="Faqat o‘zim uchun tozalash",Left=18,Top=450,Width=220,Height=40,BackColor=teal,ForeColor=Color.White,Anchor=AnchorStyles.Bottom|AnchorStyles.Left};
+   var everyone=new Button{Text="Barcha foydalanuvchilar uchun tozalash",Left=250,Top=450,Width=290,Height=40,BackColor=Color.Firebrick,ForeColor=Color.White,Anchor=AnchorStyles.Bottom|AnchorStyles.Left};
+   d.Controls.AddRange(new Control[]{heading,list,mine,everyone});
+   mine.Click+=delegate{
+    if(MessageBox.Show(d,"Profilingizdagi bildirishnomalar tozalansinmi?",mine.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+    try{DismissLocal();}catch(IOException){MessageBox.Show(d,"O‘zgarishni qurilmada saqlab bo‘lmadi.");}
+   };
+   everyone.Click+=async delegate{
+    if(!canDelete||MessageBox.Show(d,"Barcha foydalanuvchilarning oldingi bildirishnomalari tozalansinmi?",everyone.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+    everyone.Enabled=false;
+    try{
+     var result=await SendJson("?clearNotices=1",new {release=Release.Number});
+     ApplyNotificationClear(json.Deserialize<NotificationClear>(result));
+    }catch(Exception ex){if(!d.IsDisposed)MessageBox.Show(d,RequestError(ex));}
+    finally{if(!d.IsDisposed)everyone.Enabled=true;}
+   };
    Action<string,Font,Color> append=(text,font,color)=>{
     list.SelectionStart=list.TextLength;list.SelectionFont=font;list.SelectionColor=color;
     list.AppendText(text+Environment.NewLine);
    };
+   Action render=delegate{
+   list.Clear();heading.Text="Bildirishnomalar   ·   "+inbox.Count;mine.Enabled=inbox.Count>0;everyone.Visible=canDelete;
    if(inbox.Count==0)append("Hozircha bildirishnomalar yo‘q.",Font,ink);
    foreach(var n in inbox.OrderBy(n=>seen.Contains((string)n.Attribute("id")))){
     long ticks=Stamp(n);
@@ -160,8 +217,10 @@ partial class App {
     append("  "+n.Value.Replace("\n","\n  ")+"\n",Font,ink);
    }
    list.Select(0,0);list.ScrollToCaret();
+   };
+   render();InboxChanged+=render;
    d.Shown+=delegate{if(UnreadCount>0)try{MarkRead();}catch(Exception){heading.Text="O‘qilganlik belgisi saqlanmadi";}};
-   d.ShowDialog(this);
+   try{d.ShowDialog(this);}finally{InboxChanged-=render;}
   }
  }
 }
