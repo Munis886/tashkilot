@@ -143,7 +143,10 @@ partial class App {
    }catch(Exception ex){
     int code=AccessDenial(ex);
     if(code==410||code==423){SaveDenial(code);access=code==410?"deleted":"blocked";}
-    else if(code==403){MessageBox.Show("Profil tasdiqlanmadi. Administratorga murojaat qiling.");return false;}
+    else if(code==403){
+     if(!LanServer.IsConfigured)MessageBox.Show("Profil tasdiqlanmadi. Administratorga murojaat qiling.");
+     return false;
+    }
    }
   }
   if(access=="blocked"){MessageBox.Show(DenialText(423),"Tashkilotlar Plus");return false;}

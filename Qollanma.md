@@ -56,6 +56,23 @@ Sayt administratori “Ro‘yxatdan o‘tish tokeni” bo‘limida 1 yoki 3 soat
 
 Administrator https://tashkilot.vercel.app/#admin manzilida alohida kalit bilan ro‘yxatni ochadi. “Yangilash” yangi ro‘yxatni oladi. “Chiqish” yoki bo‘limni yopish ro‘yxatni yashiradi. Besh daqiqadan so‘ng kalitni qayta kiritish kerak. Administrator kalitini faqat shaxsiy himoyalangan joyda saqlang va GitHub’ga yubormang.
 
+## Mahalliy tarmoq serveri
+
+1.7.9 dan boshlab umumiy ro‘yxatni Vercel API’siz bir LAN ichida ishlatish mumkin. Server bo‘ladigan administrator kompyuterida dasturni ochib, **Sozlamalar → Mahalliy tarmoq serveri va web-admin** bo‘limidan mavjud administrator kalitini kiriting va serverni yoqing. Server ilova ochiq turganda ishlaydi; kompyuter yoki dastur o‘chiq bo‘lsa, boshqa foydalanuvchilar o‘zgarish yubora yoki ololmaydi.
+
+Serverga qo‘shilish:
+
+1. Server oynasidan LAN IP manzilni oling va uni foydalanuvchilarga yuboring. Tarmoq IP manzili o‘zgarmasligi uchun routerda DHCP reservation yoki statik IP belgilang.
+2. Server oynasidagi **Sertifikat** tugmasi bilan `.cer` sertifikatini eksport qiling. Uni foydalanuvchilarga ishonchli, shaxsiy kanal orqali bering; sertifikat barmoq izini ham alohida solishtiring.
+3. Har bir mijoz kompyuterida dasturni ochib, shu bo‘limdan **Sertifikatni o‘rnatish…** ni tanlang, barmoq izini tekshiring, so‘ng server manzilini `https://<server-IP>:8765` ko‘rinishida kiriting va saqlang. Dasturni qayta oching.
+4. Administrator server web-panelida LAN manzilini ochib `#admin` orqali kirsin va ro‘yxatdan o‘tish tokeni yaratsin. Foydalanuvchilar ism va token bilan bir marta ro‘yxatdan o‘tgach, keyingi ishga tushirishda token talab qilinmaydi.
+
+Web-admin va boshqaruv API faqat administrator kaliti yoki admin profili bilan ochiladi. Panelda foydalanuvchilarni boshqarish, rollarni o‘zgartirish, token yaratish va so‘rovlarni tasdiqlash/rad etish mumkin. Oddiy foydalanuvchi o‘zgarishlari tasdiqlangach, LAN’dagi dasturlarga bir daqiqa ichida yetadi. Administrator kompyuterida oldindan sinxronlangan umumiy yozuvlar server birinchi marta yoqilganda ko‘chiriladi. Boshqa kompyuterlardagi yuborilmagan oflayn tahrirlarni serverga ulangach tekshirib qayta yuboring.
+
+Server sertifikati host kompyuterda joriy Windows foydalanuvchisining **Trusted Root Certification Authorities** omboriga avtomatik o‘rnatiladi. Har bir mijoz kompyuterida **Sertifikatni o‘rnatish…** tugmasini bosing, administratordan ishonchli kanal orqali olgan sertifikatni o‘rnating va fingerprintni alohida solishtiring. Server yoqilganda Windows Firewall so‘rasa, faqat xususiy tarmoq uchun ruxsat bering. Serverning `lan.dat` ombori host Windows profiliga bog‘langan himoya bilan shifrlanib `LocalAppData\Tashkilotlar` ichida saqlanadi. Host kompyuterga kirish huquqiga ega shaxslar server ma’lumotlariga ham kira olishi mumkin; Windows hisobini himoyalang va zaxira nusxasini faqat dastur yopiq paytda oling.
+
+Bu rejim Vercel’dagi ommaviy yuklab olish sahifasini almashtirmaydi; faqat umumiy tashkilot ma’lumotlari va admin web-panelini LAN server orqali beradi. LAN serverga o‘tganda, avval Vercel’da ishlatilgan profilni yangi serverda bir marta qayta ro‘yxatdan o‘tkazish talab qilinadi. Vercel API’ga qaytish uchun **Vercel rejimiga qaytish** tugmasini bosing va dasturni qayta oching.
+
 ## Bildirishnomalar
 
 1.4.0 dan boshlab sarlavha yonidagi qo‘ng‘iroqcha o‘qilmagan xabarlar sonini ko‘rsatadi. 1.5.1 dan boshlab faqat administrator bildirishnomalarida tahrir vaqti, foydalanuvchi kiritgan nom, tashkilot va o‘zgargan qiymatlar ko‘rinadi. Foydalanuvchi nomi parolsiz ro‘yxatdan o‘tishda kiritilgan ism bo‘lib, tasdiqlangan shaxsni bildirmaydi. Oldingi dasturda tahrirlangan yozuvlarda muallif ko‘rsatilmasligi mumkin. Almashuvda har bir tashkilotning oxirgi 20 tagacha tahriri paket hajmiga qarab uzatiladi. Qabul qilingan xabarlar Windows profilida saqlanadi. Bildirishnomalar ochilganda ro‘yxat o‘qilgan deb belgilanadi.

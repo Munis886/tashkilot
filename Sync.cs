@@ -48,7 +48,7 @@ partial class App {
  }
  int baseCount;
  XElement syncState=new XElement("sync");
- const string endpoint=UpdateSite+"api/records";
+ static string endpoint{get{return LanServer.Endpoint;}}
  static string NewId(){return Guid.NewGuid().ToString("N");}
  static byte[] Mac(byte[] key,byte[] body){
   using(var h=new HMACSHA256(key))return h.ComputeHash(body);

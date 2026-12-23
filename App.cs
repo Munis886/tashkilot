@@ -280,6 +280,10 @@ partial class App:Form,IMessageFilter {
    item.Click+=delegate{ChooseTheme(choice);};
    menu.Items.Add(item);
   }
+  menu.Items.Add(new ToolStripSeparator());
+  var network=new ToolStripMenuItem("Mahalliy tarmoq serveri va web-admin"){ForeColor=ink};
+  network.Click+=delegate{LocalNetworkSettings();};
+  menu.Items.Add(network);
   menu.Closed+=delegate{BeginInvoke(new Action(menu.Dispose));};
   var button=(Button)sender;menu.Show(button,0,button.Height);
  }
@@ -366,7 +370,7 @@ partial class App:Form,IMessageFilter {
    CheckRelease();updateTimer.Start();syncTimer.Start();
    await SyncCycle();
   };
-  Disposed+=delegate{syncTimer.Dispose();updateTimer.Dispose();captionHost.Dispose();};
+  Disposed+=delegate{LanServer.Stop();syncTimer.Dispose();updateTimer.Dispose();captionHost.Dispose();};
   scroll.SetBounds(1126,207,21,462);
   scroll.Anchor=AnchorStyles.Right|AnchorStyles.Top|AnchorStyles.Bottom;
   Controls.Add(scroll);
@@ -1155,9 +1159,11 @@ partial class App:Form,IMessageFilter {
  }
  static bool Register(){
   userName=ReadProfile(UserFile);
+  string previousName=userName;
   if(userName!=null&&(File.Exists(UserFile+".id")||File.Exists(UserFile+".token"))){
    bool allowed=CheckExistingProfile();
-   if(userName!=null)return allowed;
+   if(allowed)return true;
+   if(!LanServer.IsConfigured)return false;
   }
   using(var d=new Form{Text="Tashkilotlar Plus",ClientSize=new Size(472,408),StartPosition=FormStartPosition.CenterScreen,
    FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Color.FromArgb(241,247,248),Font=new Font("Segoe UI",10)}){
@@ -1165,13 +1171,14 @@ partial class App:Form,IMessageFilter {
    var title=new Label{Text="Tashkilotlar Plus",ForeColor=Color.FromArgb(20,48,70),Font=new Font("Segoe UI",20,FontStyle.Bold),Left=70,Top=20,Width=365,Height=44};
    var label=new Label{Text="Foydalanuvchi nomi",Left=30,Top=80,Width=410,Height=24};
    var input=new TextBox{Left=30,Top=108,Width=412,Font=new Font("Segoe UI",13),MaxLength=50};
+   input.Text=previousName??"";
    var tokenLabel=new Label{Text="Administrator bergan token",Left=30,Top=151,Width=412,Height=24};
    var token=new TextBox{Left=30,Top=178,Width=412,UseSystemPasswordChar=true,MaxLength=128};
    var reference=new Label{Left=30,Top=210,Width=252,Height=25};
    var reveal=new CheckBox{Text="Tokenni ko‘rsatish",Left=292,Top=207,Width=150,Height=26};
    reveal.CheckedChanged+=delegate{token.UseSystemPasswordChar=!reveal.Checked;};
    token.TextChanged+=delegate{string id=InvitationReference(InvitationText(token.Text));reference.Text=id==""?"":"Token ID · "+id;};
-   var info=new Label{Left=30,Top=217,Width=412,Height=64,Text="Internet va token faqat ro‘yxatdan o‘tishda talab qilinadi. Keyingi kirishda shu Windows profilida token so‘ralmaydi."};
+   var info=new Label{Left=30,Top=217,Width=412,Height=64,Text="LAN serveriga ulanish uchun administrator bergan token kerak. Ro‘yxatdan o‘tgach, token qayta so‘ralmaydi."};
    var note=new Label{Left=30,Top=282,Width=412,Height=56,ForeColor=Color.Firebrick};
    var submit=new Button{Text="Ro‘yxatdan o‘tish",Left=30,Top=344,Width=412,Height=42,BackColor=Color.FromArgb(0,132,128),ForeColor=Color.White,FlatStyle=FlatStyle.Flat,Font=new Font("Segoe UI",10,FontStyle.Bold),Cursor=Cursors.Hand};
    submit.FlatAppearance.BorderSize=0;
@@ -1222,7 +1229,9 @@ partial class App:Form,IMessageFilter {
    if(test)pathHistory=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".xml");
    using(var f=new App()){
     if(!test){Application.Run(f);return 0;}
-    bool ok=f.pages.Count>400&&TestReportRows();
+    bool lanOk=LanServer.SelfTest();
+    if(!lanOk)File.WriteAllText("traceerr.txt","LAN test failed: "+LanServer.SelfTestFailure);
+    bool ok=f.pages.Count>400&&TestReportRows()&&lanOk;
     using(var list=new TestTypeList()){
      f.StyleOptions(list,true);
      list.Items.AddRange(new[]{"Mahalla","MTT","Maktab"});
