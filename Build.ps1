@@ -25,13 +25,14 @@ if([string]::IsNullOrWhiteSpace($adminKey)){throw 'Administrator key is missing'
 $adminHash=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("Bearer "+$adminKey))).Replace('-','').ToLowerInvariant()
 $source='static class Release { public const string Number="'+$Version+'", PublicKey="'+$rsa.ToXmlString($false)+'", Key="'+[Convert]::ToBase64String($key)+'", AdminHash="'+$adminHash+'"; }'
 Set-Content private/Release.cs $source -Encoding ASCII
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /codepage:65001 /target:winexe /win32icon:assets\logo.ico /out:BuildCandidate.exe /resource:Yangiliklar.txt,notes /resource:Asos.xlsx,data /resource:mahalla.xml,mahalla /resource:public\index.html,web-index.html /resource:public\app.js,web-app.js /r:System.Web.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Xml.Linq.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll App.cs Sync.cs Roles.cs Notices.cs ReportImport.cs LanServer.cs private\Release.cs
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /codepage:65001 /target:winexe /win32icon:assets\logo.ico /out:BuildCandidate.exe /resource:Yangiliklar.txt,notes /resource:Asos.xlsx,data /resource:mahalla.xml,mahalla /resource:public\index.html,web-index.html /resource:public\app.js,web-app.js /r:System.Web.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Xml.Linq.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll App.cs Sync.cs Roles.cs Notices.cs ReportImport.cs LanServer.cs ServerApp.cs private\Release.cs
 if($LASTEXITCODE){throw 'Build failed'}
 function Test-Program($arg){
  $p=Start-Process .\BuildCandidate.exe -ArgumentList $arg -WindowStyle Hidden -Wait -PassThru
  if($p.ExitCode){throw "Test failed $arg"}
 }
 Test-Program '/test'
+Copy-Item .\BuildCandidate.exe .\Tashkilotlar-Server.exe -Force
 $bytes=[IO.File]::ReadAllBytes("$pwd\BuildCandidate.exe")
 $aes=[Security.Cryptography.Aes]::Create()
 $aes.Key=$key

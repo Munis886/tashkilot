@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Net;
 using System.Text;
 
@@ -281,11 +282,57 @@ partial class App:Form,IMessageFilter {
    menu.Items.Add(item);
   }
   menu.Items.Add(new ToolStripSeparator());
-  var network=new ToolStripMenuItem("Mahalliy tarmoq serveri va web-admin"){ForeColor=ink};
-  network.Click+=delegate{LocalNetworkSettings();};
+  var network=new ToolStripMenuItem("Mahalliy serverga ulanish…"){ForeColor=ink};
+  network.Click+=delegate{ClientNetworkSettings();};
   menu.Items.Add(network);
   menu.Closed+=delegate{BeginInvoke(new Action(menu.Dispose));};
   var button=(Button)sender;menu.Show(button,0,button.Height);
+ }
+ void ClientNetworkSettings(){ConfigureClient(this);}
+ static bool ConfigureClient(IWin32Window owner){
+  using(var form=new Form{
+   Text="Mahalliy serverga ulanish",StartPosition=FormStartPosition.CenterParent,
+   ClientSize=new Size(620,300),FormBorderStyle=FormBorderStyle.FixedDialog,
+   MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10),
+   BackColor=Color.FromArgb(242,246,249)
+  }){
+   form.Controls.Add(new Label{Text="Administrator bergan HTTPS server manzili",Left=22,Top=18,Width=570,Height=25});
+   var address=new TextBox{Left=22,Top=48,Width=570,Text=LanServer.ConfiguredUrl};
+   if(address.Text=="")address.Text="https://";
+   form.Controls.Add(address);
+   form.Controls.Add(new Label{Text="Serverning .cer sertifikati (ixtiyoriy, agar oldin o‘rnatilmagan bo‘lsa)",Left=22,Top=92,Width=570,Height=25});
+   var certPath=new TextBox{Left=22,Top=121,Width=465,ReadOnly=true};
+   var browse=new Button{Text="Tanlash…",Left=495,Top=119,Width=97,Height=30};
+   var status=new Label{Left=22,Top=162,Width=570,Height=56,ForeColor=Color.FromArgb(0,105,98)};
+   var save=new Button{Text="Manzilni saqlash",Left=342,Top=235,Width=150,Height=40};
+   var cancel=new Button{Text="Bekor qilish",Left=502,Top=235,Width=90,Height=40,DialogResult=DialogResult.Cancel};
+   foreach(var button in new[]{browse,save,cancel}){
+    button.BackColor=Color.FromArgb(0,132,128);button.ForeColor=Color.White;
+    button.FlatStyle=FlatStyle.Flat;button.FlatAppearance.BorderSize=0;
+   }
+   browse.Click+=delegate{
+    using(var dialog=new OpenFileDialog{Filter="Sertifikat (*.cer)|*.cer"}){
+     if(dialog.ShowDialog(form)!=DialogResult.OK)return;
+     try{
+      string fingerprint;
+      using(var certificate=new X509Certificate2(dialog.FileName))
+       fingerprint=BitConverter.ToString(SHA256.Create().ComputeHash(certificate.RawData)).Replace("-"," ");
+      if(MessageBox.Show(form,"Faqat server administratoridan ishonchli kanal orqali olgan sertifikatni o‘rnating.\n\nSHA-256:\n"+
+       fingerprint+"\n\nIshonchli sertifikat sifatida o‘rnatasizmi?","Sertifikatni tekshiring",
+       MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
+      LanServer.ImportCertificate(dialog.FileName);certPath.Text=dialog.FileName;
+      status.Text="Sertifikat o‘rnatildi.";
+     }catch(Exception ex){status.Text="Sertifikat o‘rnatilmadi: "+ex.Message;}
+    }
+   };
+   save.Click+=delegate{
+    try{LanServer.Configure(address.Text);form.DialogResult=DialogResult.OK;form.Close();}
+    catch(Exception ex){status.Text=ex.Message;}
+   };
+   form.AcceptButton=save;form.CancelButton=cancel;
+   form.Controls.AddRange(new Control[]{certPath,browse,status,save,cancel});
+   return (owner==null?form.ShowDialog():form.ShowDialog(owner))==DialogResult.OK;
+  }
  }
  ComboBox typeFilter=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList};
  static readonly string[] standardTypes={"Tashkilot","Mahalla","MTT","Maktab","Oilaviy poliklinika","Boshqa"};
@@ -349,28 +396,15 @@ partial class App:Form,IMessageFilter {
     history.Clear();RenderCards();SaveHistory();
    }
   });
-  updateButton=ActionButton("Yangilash",0,0,130,UpdateApp);
-  updateButton.Visible=false;
-  updateButton.Font=new Font("Segoe UI",9,FontStyle.Bold);
-  captionHost.Controls.Add(updateButton);
-  updateButton.Left=0;
-  updateButton.BackColor=Color.FromArgb(25,103,226);
-  updateButton.FlatAppearance.MouseOverBackColor=Color.FromArgb(40,125,244);
-  updateButton.Height=26;
-  RoundButton(updateButton);
-  LocationChanged+=delegate{PositionUpdate();};
-  SizeChanged+=delegate{PositionUpdate();};
-  VisibleChanged+=delegate{PositionUpdate();};
-  updateTimer.Tick+=delegate{CheckRelease();};
   syncTimer.Tick+=async delegate{await SyncCycle();};
   Shown+=async delegate{
    if(testing)return;
    edit.Enabled=false;
    try{edit.Enabled=canEdit=ReadProfile(LocalPrefix+".access")=="edit";}catch(IOException){}
-   CheckRelease();updateTimer.Start();syncTimer.Start();
+   syncTimer.Start();
    await SyncCycle();
   };
-  Disposed+=delegate{LanServer.Stop();syncTimer.Dispose();updateTimer.Dispose();captionHost.Dispose();};
+  Disposed+=delegate{syncTimer.Dispose();};
   scroll.SetBounds(1126,207,21,462);
   scroll.Anchor=AnchorStyles.Right|AnchorStyles.Top|AnchorStyles.Bottom;
   Controls.Add(scroll);
@@ -993,7 +1027,14 @@ partial class App:Form,IMessageFilter {
  void Tile(Page card,string key,string value,int x,int y,int w,int h,Color bg,bool head){
   card.Cells.Add(new Cell{Key=key,Value=value,Bounds=new Rectangle(x,y,w,h),Background=bg,Header=head});
  }
- const string UpdateSite="https://tashkilot.vercel.app/";
+ void RoundButton(Button button){
+  using(var path=new System.Drawing.Drawing2D.GraphicsPath()){
+   int w=button.Width,h=button.Height,d=Math.Min(24,h);
+   path.AddArc(0,0,d,d,180,90);path.AddArc(w-d,0,d,d,270,90);
+   path.AddArc(w-d,h-d,d,d,0,90);path.AddArc(0,h-d,d,d,90,90);
+   path.CloseFigure();button.Region=new Region(path);
+  }
+ }
  static string Digest(byte[] bytes){
   using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","");
  }
@@ -1020,108 +1061,7 @@ partial class App:Form,IMessageFilter {
    }
   }
  }
- // Keep the native caption, resize frame and Windows snap controls.
- [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
- static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
- protected override void OnHandleCreated(EventArgs e){
-  base.OnHandleCreated(e);
-  int black=0,white=0xffffff;
-  DwmSetWindowAttribute(Handle,35,ref black,4);
-  DwmSetWindowAttribute(Handle,36,ref white,4);
- }
- class CaptionHost:Form{
-  protected override bool ShowWithoutActivation{get{return true;}}
-  protected override CreateParams CreateParams{
-   get{var p=base.CreateParams;p.ExStyle|=0x08000080;return p;}
-  }
- }
- readonly CaptionHost captionHost=new CaptionHost{FormBorderStyle=FormBorderStyle.None,
-  ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,BackColor=Color.Black,ClientSize=new Size(130,26)};
- bool updateAvailable;
  static bool testing;
- void SetUpdate(bool available){
-  updateAvailable=available;
-  updateButton.Visible=available;
-  PositionUpdate();
- }
- bool positioning;
- void PositionUpdate(){
-  if(positioning)return;
-  positioning=true;
-  try{PlaceCaption();}finally{positioning=false;}
- }
- void PlaceCaption(){
-  if(captionHost.IsDisposed||IsDisposed||Disposing)return;
-  if(!updateAvailable||!Visible||WindowState==FormWindowState.Minimized){
-   captionHost.Hide();return;
-  }
-  var origin=PointToScreen(Point.Empty);
-  int height=26;
-  int margin=Math.Max(150,3*SystemInformation.CaptionButtonSize.Width+12);
-  int width=updateButton.Width;
-  captionHost.Bounds=new Rectangle(origin.X+ClientSize.Width-margin-width,origin.Y-height-3,width,height);
-  if(!captionHost.Visible)captionHost.Show(this);
- }
- Button updateButton;
- Timer updateTimer=new Timer{Interval=15*60*1000};
- bool checking;
- void RoundButton(Button updateButton){
-  using(var path=new System.Drawing.Drawing2D.GraphicsPath()){
-   int w=updateButton.Width,h=updateButton.Height,d=Math.Min(24,h);
-   path.AddArc(0,0,d,d,180,90);path.AddArc(w-d,0,d,d,270,90);
-   path.AddArc(w-d,h-d,d,d,0,90);path.AddArc(0,h-d,d,d,90,90);
-   path.CloseFigure();updateButton.Region=new Region(path);
-  }
- }
- static bool IsNewer(Version version){return version>Version.Parse(Release.Number);}
- async void CheckRelease(){
-  if(checking||!updateButton.Enabled)return;
-  checking=true;
-  try{
-   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
-   using(var client=new WebClient()){
-    string text=await client.DownloadStringTaskAsync(UpdateSite+"release.txt?t="+DateTime.UtcNow.Ticks);
-    if(!IsDisposed&&updateButton.Enabled)SetUpdate(IsNewer(Verify(text.Trim().Split('|'))));
-   }
-  }catch(Exception){if(!IsDisposed&&updateButton.Enabled)SetUpdate(false);}
-  finally{checking=false;}
- }
- async void UpdateApp(object sender,EventArgs args){
-  var button=(Button)sender;
-  button.Enabled=false;button.Text="Tekshiruv…";
-  try{
-   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
-   using(var client=new WebClient()){
-    string[] manifest=(await client.DownloadStringTaskAsync(UpdateSite+"release.txt?t="+DateTime.UtcNow.Ticks)).Trim().Split('|');
-    Version latest=Verify(manifest);
-    if(IsDisposed)return;
-    if(!IsNewer(latest)){
-     SetUpdate(false);return;
-    }
-    if(MessageBox.Show(this,"Yangi versiya "+latest+" o‘rnatilsinmi? Dastur qayta ochiladi.","Yangilash",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-    button.Text="Yuklanmoqda…";
-    byte[] binary=Unpack(manifest,await client.DownloadDataTaskAsync(UpdateSite+"package.bin?v="+latest));
-    if(IsDisposed)return;
-    string path=Application.ExecutablePath,backup=path+".old",temp=path+"."+Guid.NewGuid()+".tmp";
-    try{
-     File.WriteAllBytes(temp,binary);
-     if(Digest(File.ReadAllBytes(temp))!=manifest[2])throw new InvalidDataException();
-     if(File.Exists(backup))File.Delete(backup);
-     File.Move(path,backup);
-     try{
-      File.Move(temp,path);
-      System.Diagnostics.Process.Start(path);
-     }catch{
-      if(File.Exists(path))File.Move(path,temp);
-      File.Move(backup,path);throw;
-     }
-    }finally{if(File.Exists(temp))File.Delete(temp);}
-    Close();
-   }
-  }catch(Exception ex){
-   if(!IsDisposed)MessageBox.Show(this,"Yangilab bo‘lmadi. Internet va papkaga yozish ruxsatini tekshiring.\n"+ex.Message,"Yangilash");
-  }finally{if(!IsDisposed){button.Text="Yangilash";button.Enabled=true;}}
- }
  static string userName;
  static string UserFile{get{return Path.Combine(Path.GetDirectoryName(pathHistory),"profile.dat");}}
  static bool ValidName(string name){
@@ -1221,10 +1161,16 @@ partial class App:Form,IMessageFilter {
    try{return Unpack(File.ReadAllText("public/release.txt").Trim().Split('|'),File.ReadAllBytes("public/package.bin")).SequenceEqual(File.ReadAllBytes(Application.ExecutablePath))?0:1;}
    catch{return 2;}
   }
+  if(String.Equals(Path.GetFileNameWithoutExtension(Application.ExecutablePath),"Tashkilotlar-Server",StringComparison.OrdinalIgnoreCase)){
+   Application.EnableVisualStyles();
+   Application.SetCompatibleTextRenderingDefault(false);
+   Application.Run(new ServerApp());return 0;
+  }
   bool test=args.Contains("/test");
   testing=test; if(test)Application.ThreadException+=delegate(object o,System.Threading.ThreadExceptionEventArgs a){File.WriteAllText("traceerr.txt",a.Exception.ToString());Environment.Exit(4);};
   try{
    Application.EnableVisualStyles();
+   if(!test&&!LanServer.IsConfigured&&!ConfigureClient(null))return 0;
    if(!test&&!Register())return 0;
    if(test)pathHistory=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".xml");
    using(var f=new App()){
@@ -1263,24 +1209,12 @@ partial class App:Form,IMessageFilter {
      window.ChooseTheme(false);
      window.ShowInTaskbar=false;window.StartPosition=FormStartPosition.Manual;
      window.Location=new Point(-8000,-8000);window.Show();
-     ok &= !window.captionHost.Visible;
      int startWidth=window.q[0].Parent.Width;
      window.WindowState=FormWindowState.Maximized;Application.DoEvents();
      ok &= window.q[0].Parent.Width>startWidth&&window.q[0].Width==window.q[0].Parent.ClientSize.Width-20;
      window.WindowState=FormWindowState.Normal;Application.DoEvents();
-     window.SetUpdate(true);
-     ok &= window.captionHost.Visible&&window.updateButton.Visible&&window.captionHost.Bottom<=window.PointToScreen(Point.Empty).Y;
-     int previous=window.captionHost.Left;
-     window.Left+=50;
-     ok &= window.captionHost.Left==previous+50;
-     window.SetUpdate(false);
-     ok &= !window.captionHost.Visible;
-     window.SetUpdate(true);
-     ok &= window.updateButton.Left==0&&window.captionHost.Width==130&&window.captionHost.Controls.Count==1;
      window.Close();
     }
-    ok &= !IsNewer(Version.Parse(Release.Number))&&!IsNewer(new Version(0,0))&&IsNewer(new Version(9999,0));
-    ok &= f.updateButton.Parent.BackColor==Color.Black&&!f.updateButton.Region.IsVisible(0,0)&&f.updateButton.Region.IsVisible(60,18);
     using(var bitmap=new Bitmap(f.board.Width,f.board.Height))
     using(var graphics=Graphics.FromImage(bitmap)){
      int second=f.pages[1].Top;

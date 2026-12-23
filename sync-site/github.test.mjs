@@ -1,4 +1,4 @@
-﻿import {relay,seal,open} from './github.mjs';
+﻿import {relay,seal,open,migrationExport} from './github.mjs';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 let data={directory:{live:{},queue:{b1:'encrypted record'}}};
@@ -172,3 +172,31 @@ assert.equal((await call('me',user)).status,410);
 assert.equal((await call('submit',user,change)).status,410);
 assert.equal((await call('me',boss)).status,200);
 console.log('Block, unblock, deletion and administrator-only access passed');
+const migrationProfileKey=randomBytes(32),migrationDataKey=randomBytes(32);
+const migratedProfile="1".repeat(32),migrationInvite="2".repeat(64),migrationRev="3".repeat(32);
+const migrationProfileStore={
+ [migratedProfile]:seal(migrationProfileKey,{name:"Migrated user",date:"2025-01-01T00:00:00.000Z",invite:migrationInvite}),
+ ["invite:"+migrationInvite]:seal(migrationProfileKey,{token:randomBytes(32).toString("base64url"),name:"",created:1,expires:2}),
+ ["4".repeat(64)]:seal(migrationProfileKey,{invite:migrationInvite})
+};
+const migrationRow="b7|"+migrationRev+"|~"+seal(migrationDataKey,{
+ values:["123","Migrated organization","User","555","Role"],kind:"Maktab",removed:false,events:[]
+});
+const migrationRequest={id:"b7",base:migrationRev,rev:"5".repeat(32),values:["123","Requested organization","User","555","Role"],
+ old:["123","Migrated organization","User","555","Role"],kind:"Maktab",oldKind:"Maktab",
+ remove:false,who:"Migrated user",owner:migratedProfile,date:"2025-01-02T00:00:00.000Z",detail:"Requested change"};
+const migrationRegistry={get:async key=>key==="seal"?migrationProfileKey.toString("base64"):key==="profiles"?structuredClone(migrationProfileStore):null};
+const migrationDb={get:async key=>key==="seal"?migrationDataKey.toString("base64"):key==="directory"?{
+ live:{b7:migrationRow},queue:{},requests:{[migrationRequest.rev]:seal(migrationDataKey,migrationRequest)}
+}:null};
+assert.equal((await migrationExport(migrationDb,migrationRegistry,false)).status,403);
+const migrated=await (await migrationExport(migrationDb,migrationRegistry,true)).json();
+assert.equal(migrated.format,"tashkilotlar-vercel-v1");
+assert.equal(migrated.inviteKey,migrationProfileKey.toString("base64"));
+assert.equal(migrated.profiles[0].id,migratedProfile);
+assert.equal(migrated.invites[0].id,migrationInvite);
+assert(migrated.revoked["4".repeat(64)]);
+assert.equal(migrated.rows[0].id,"b7");
+assert.equal(migrated.rows[0].values[1],"Migrated organization");
+assert.equal(migrated.requests[0].owner,migratedProfile);
+console.log("Admin-only migration export passed");

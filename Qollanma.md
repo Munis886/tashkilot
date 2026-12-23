@@ -1,122 +1,67 @@
-﻿# Tashkilotlar Plus
+# Tashkilotlar Plus
 
-Sayt https://tashkilot.vercel.app/
+Yuklab olish sahifasi: https://tashkilot.vercel.app/
 
-Foydalanuvchiga sayt havolasini va Yuklab-olish-kaliti.txt ichidagi kalitni alohida, shaxsiy kanal orqali bering. Birinchi yuklashdan so‘ng Windows dasturini foydalanuvchi yozish huquqiga ega papkada saqlang. Yangilash uchun boshqa ochiq nusxalarni yoping.
+## Foydalanish
 
-## Foydalanish qo‘llanmasi
+### O‘rnatish va ro‘yxatdan o‘tish
 
-### Dasturni o‘rnatish va ro‘yxatdan o‘tish
+1. Administrator yuborgan sahifani va yuklab olish kalitini alohida, shaxsiy kanal orqali oling.
+2. Sahifadan desktop ilovasini yuklab olib, yozish huquqingiz bor papkada ishga tushiring.
+3. Birinchi marta ochilganda administrator bergan `https://<server-IP>:8765` manzilini sozlang. Server sertifikatini administrator ishonchli kanal orqali yuborgan bo‘lsa, uni o‘rnating va barmoq izini alohida tekshiring.
+4. Ismingiz va administrator bergan ro‘yxatdan o‘tish tokenini kiriting. Profil va token shu Windows hisobiga saqlanadi; keyingi ochishda qayta so‘ralmaydi.
+5. Yangi versiya kerak bo‘lsa, administrator bergan sahifadan dasturni qayta yuklab oling. O‘rnatilgan desktop ilova avtomatik yangilanmaydi.
 
-1. Administrator yuborgan sayt havolasini ochib, Yuklab-olish-kaliti.txt ichidagi yuklab olish kaliti bilan dasturni yuklab oling. Havola va kalitni bir xil ochiq joyda tarqatmang.
-2. Yuklangan dasturni yozish huquqingiz bor papkaga saqlang va ishga tushiring. Windows profilida dastur birinchi marta ochilganda ismingizni kiriting.
-3. Administrator yuborgan ro‘yxatdan o‘tish tokenini kiriting. Har bir profil ro‘yxatdan o‘tgach token shu Windows profilida qayta so‘ralmaydi; bitta token bilan 5 tagacha profil ro‘yxatdan o‘tishi mumkin. Yangi kompyuter yoki Windows profilida foydalanish uchun administrator bilan bog‘laning.
-4. Dastur yangilanishni taklif qilsa, uni o‘rnating. Yangilashdan oldin boshqa ochiq nusxalarni yoping.
+Ilova faqat sozlangan mahalliy LAN serverga ulanadi. Tashkilot ma’lumotlari va foydalanuvchi ma’lumotlari Vercel API’lariga yuborilmaydi. Vercel sahifasi faqat ilovalarni tarqatish va bir martalik migratsiya eksporti uchun ishlatiladi.
 
-Ilova Vercel serveriga yoki tashkilot tanlagan LAN serveriga ulanadi. Admin panel va ilovalar bir xil server manzilidan foydalanishi kerak: Vercel va LAN ma’lumotlari alohida saqlanadi. LAN server ishlatilsa, administrator bergan HTTPS manzilini sozlang va server sertifikatini ishonchli kanal orqali olib o‘rnating. Panelda ko‘rsatilgan “Ma’lumot manbai” manzili ro‘yxatdan o‘tishda ishlatilgan server manzili bilan bir xil ekanini tekshiring. Batafsil ko‘rsatma uchun “Mahalliy tarmoq serveri” bo‘limiga qarang.
+### Oddiy foydalanuvchi
 
-### Oddiy foydalanuvchi uchun
+1. Tashkilotni STIR, nom, ism, telefon yoki lavozim bo‘yicha qidiring. Qiymatni bosish uni nusxalaydi.
+2. Tahrirlash huquqingiz bo‘lsa, tashkilotni tanlab **Tahrirlash**ni bosing yoki **+ Yangi tashkilot** orqali yangi yozuv kiriting.
+3. **Oddiy foydalanuvchi** rolida saqlash administratorga tasdiqlash so‘rovini yuboradi. **Doimiy ruxsat** rolida o‘zgarishlar darhol saqlanadi. **Faqat ko‘rish** rolida tahrirlash mumkin emas.
+4. Tarmoq uzilganda tahrirlar `[Navbat]` holatida Windows profilingizda shifrlanib qoladi. LAN aloqasi tiklangach dastur ularni avtomatik yuboradi.
+5. **Tarix** yaqinda ko‘rilgan yoki tahrirlangan tashkilotni topishga yordam beradi. Yangi umumiy o‘zgarishlar odatda bir daqiqa ichida keladi.
 
-1. Asosiy oynada kerakli tashkilotni STIR, tashkilot nomi, ism, telefon yoki lavozim bo‘yicha qidiring. Tashkilot turi filtridan foydalanish mumkin. “Tozalash” qidiruv maydonlarini bo‘shatadi. Qiymatni bosish uni nusxalaydi.
-2. Tahrirlash huquqingiz bo‘lsa, “Tahrirlash”ni bosing. Mavjud tashkilotni tanlab ma’lumotlarini o‘zgartiring yoki “+ Yangi tashkilot” orqali yangi yozuv kiriting. Kerakli aloqa qatorlarini “+” bilan qo‘shing.
-3. O‘zgarishni “Saqlash” bilan yuboring. “Oddiy foydalanuvchi” rolida administrator tasdig‘ini kuting; tasdiqlanmaguncha o‘zgarish umumiy ro‘yxatda ko‘rinmaydi. “Doimiy ruxsat” rolida qo‘shish va tahrirlash tasdiqsiz saqlanadi. Tashkilotni o‘chirishni faqat administrator bajaradi.
-4. “Faqat ko‘rish va nusxalash” rolida qidirish va nusxalash mumkin, lekin ma’lumot qo‘shish yoki tahrirlash mumkin emas.
-5. Tarmoq uzilganda saqlangan tahrirlar “[Navbat]” bilan belgilanadi. Internet yoki LAN serverga ulanish tiklangach dastur ularni avtomatik yuboradi. To‘qnashuv yoki xato chiqsa, ro‘yxatni yangilang, navbatdagi yozuvni qayta ochib ma’lumotni tekshiring va qayta saqlang.
+### Administrator
 
-“Tarix” tugmasi yaqinda ko‘rilgan yoki tahrirlangan tashkilotni topishga yordam beradi. Yangi umumiy o‘zgarishlar odatda dastur tomonidan bir daqiqa ichida olinadi. Tahrirlash oynasi ochiq bo‘lsa, uni yoping va yangilanishni kuting.
+Serverni boshqarish va web-admin faqat alohida `Tashkilotlar-Server.exe` ilovasida mavjud. Administrator kalitini hech kimga bermang va GitHub’ga joylamang.
 
-### Administrator uchun
-
-Administrator vazifalari web-panel va desktop dastur o‘rtasida bo‘lingan:
-
-1. **Web-panelga kirish:** Vercel ishlatilsa `https://tashkilot.vercel.app/#admin` manzilini, LAN server ishlatilsa `https://<server-IP>:8765/#admin` manzilini oching. Administrator kaliti bilan kiring. Kalitni foydalanuvchilarga bermang va GitHub’ga joylamang.
-2. **Foydalanuvchini taklif qilish:** “Ro‘yxatdan o‘tish tokeni” bo‘limida 1 yoki 3 soatlik token yarating. Uni “Nusxalash” orqali olib, foydalanuvchiga shaxsiy kanal orqali yuboring. Bitta token bilan ko‘pi bilan 5 ta profil ro‘yxatdan o‘tadi; token amal qilish muddati tugamaguncha shu foydalanuvchilar tomonidan ishlatilishi mumkin.
-3. **Ruxsatlarni boshqarish:** Foydalanuvchilar ro‘yxatidan rolini tanlang yoki administrator huquqini yoqing/o‘chiring. Kerak bo‘lsa profilni vaqtincha bloklang yoki o‘chiring. O‘chirish profilga kirishni bekor qiladi.
-4. **Tahrir so‘rovlarini ko‘rib chiqish:** Desktop dasturda “So‘rovlar”ni oching, o‘zgarishni tekshiring va tasdiqlang yoki rad eting. Tasdiqlangan o‘zgarishlar umumiy ro‘yxatga yuboriladi.
-5. **Tashkilotlarni boshqarish:** Desktop dasturdagi “Tahrirlash” oynasidan yozuv qo‘shing yoki tahrirlang. O‘chirish uchun yozuvni tanlab “Tashkilotni o‘chirish”ni bosing va tasdiqlang. “+ Exceldan qo‘shish” orqali `.xlsx` hisobotidan tashkilotlarni qo‘shish mumkin; import natijasini va tasdiq kutayotgan yozuvlarni tekshiring.
-
-**Rollar qisqacha:** administrator — foydalanuvchilarni boshqarish, so‘rovlarni ko‘rish va tashkilotni o‘chirish; doimiy ruxsat — tashkilot qo‘shish va tahrirlashni darhol saqlash; oddiy foydalanuvchi — tahrir so‘rovi yuborish; faqat ko‘rish — qidirish va nusxalash. Administrator huquqi o‘chirilgach, tanlangan rol amal qiladi.
+1. Server ilovasini oching, administrator kalitini kiriting va **Serverni yoqish**ni bosing.
+2. **Web-admin** orqali LAN panelini oching: `https://<server-IP>:8765/#admin`. Shu yerda 1 yoki 3 soat amal qiladigan token yarating va foydalanuvchiga shaxsiy kanal orqali yuboring. Bitta token bilan ko‘pi bilan 5 profil ro‘yxatdan o‘tadi.
+3. Panelda foydalanuvchilarni bloklash, rol va administrator huquqini o‘zgartirish, tokenlarni boshqarish mumkin.
+4. Desktop ilovadagi **So‘rovlar** orqali oddiy foydalanuvchilar yuborgan o‘zgarishlarni tasdiqlang yoki rad eting. Tashkilotni bevosita tahrirlash yoki o‘chirish uchun desktop ilovadan foydalaning.
 
 ### Muammo yuz bersa
 
-- **Token qabul qilinmadi:** token to‘liq kiritilganini tekshiring. Muddati tugagan yoki 5 ta profil tokenni ishlatib bo‘lgan bo‘lsa, administratordan yangi token oling.
-- **O‘zgarish “[Navbat]” holatida qolsa:** internet yoki LAN ulanishini, LAN server yoqilganini tekshiring va dastur oynasini ochiq qoldiring.
-- **LAN serverga ulanmadi:** server kompyuter yoqilgan va dastur ishlayotganini, paneldagi “Ma’lumot manbai” bilan `Sozlamalar`da saqlangan manzil bir xil ekanini, jismoniy LAN IP va `:8765` portini, sertifikat o‘rnatilganini va Windows Firewall’da xususiy tarmoqqa ruxsat berilganini tekshiring.
-- **Ruxsat yo‘q yoki profil topilmadi:** administrator web-panelida profilingiz bloklanmaganini va kerakli rol berilganini tekshirtiring.
+- **Token qabul qilinmadi:** token to‘liq kiritilganini tekshiring. Muddati tugagan yoki besh profil ishlatgan bo‘lsa, yangi token oling.
+- **LAN serverga ulanmadi:** server ilovasi ishlayotganini, xususiy LAN IP va `:8765` portini, mijozda sertifikat o‘rnatilganini hamda Windows Firewall’da Private network ruxsatini tekshiring.
+- **O‘zgarish `[Navbat]`da qoldi:** server kompyuteriga ulanish va server holatini tekshiring; desktop dasturni ochiq qoldiring.
+- **Ruxsat yo‘q yoki profil topilmadi:** administrator panelida profilingiz bloklanmaganini va kerakli rol berilganini tekshirtiring.
 
-## Umumiy ro‘yxat
+## Vercel ma’lumotlarini LAN’ga bir martalik ko‘chirish
 
-Serverga ulanish uzilganda, huquqi avval tekshirilgan foydalanuvchi tahrirlarni oflayn saqlashi mumkin. Tahrirlash oynasida bunday yozuvlar [Navbat] bilan belgilanadi. Navbat Windows profilida shifrlangan holda saqlanadi. Dastur ishga tushganda va har daqiqada server bilan aloqani tekshiradi. Aloqa tiklangach tahrirlar avtomatik yuboriladi. Oddiy foydalanuvchi tahriri tasdiqlangach umumiy ro‘yxatga kiradi. Serverdagi yozuv o‘zgargan bo‘lsa, navbatdagi tahrirni tekshirib qayta saqlang. Tashkilotni o‘chirish uchun server bilan aloqa kerak. Barcha nusxalarni yangilang. Vercel yoki LAN web-admin sahifasida “Kirish” orqali foydalanuvchining rolini tanlang va administrator huquqini yoqing yoki o‘chiring. Huquqlar Windows profiliga bog‘langan.
+1. `https://tashkilot.vercel.app/#admin` sahifasini ochib administrator kaliti bilan kiring.
+2. **Vercel ma’lumotlarini yuklab olish** tugmasi orqali migratsiya JSON faylini saqlang. Faylda profillar, taklif tokenlari, tokenni tekshirish kaliti, tashkilotlar va kutilayotgan so‘rovlar bo‘lishi mumkin.
+3. Bu fayl shifrlanmagan maxfiy zaxira nusxasidir. Uni chat, email yoki GitHub orqali yubormang; faqat server kompyuteriga ishonchli usulda ko‘chiring.
+4. Server kompyuterida `Tashkilotlar-Server.exe`ni oching va **Vercel ma’lumotlarini import qilish**ni tanlang. Importni serverni yoqishdan oldin bajaring.
+5. Importdan keyin administrator kaliti bilan serverni yoqing va mijozlarda LAN manzilini sozlang. Migratsiya eski profil identifikatorlarini saqlaydi.
+6. Tekshiruvdan so‘ng Vercel API migratsiya eksportidan boshqa ma’lumot amallari uchun yopiladi. Eski desktop nusxalarini LAN’ga ulang va yangilang; Vercel API’ga qaytish funksiyasi yo‘q.
 
-Oddiy foydalanuvchi “Saqlash” orqali so‘rov yuboradi. Tasdiqqacha ro‘yxat o‘zgarmaydi. Doimiy ruxsat bilan tashkilot qo‘shish va tahrirlash darhol amalga oshadi. Faqat ko‘rish va nusxalash rolida tahrir yopiq. Adminlik yoqilganda dasturda so‘rovlarni tasdiqlash yoki rad etish, bevosita qo‘shish, tahrirlash va o‘chirish mumkin. Adminlik o‘chirilganda tanlangan rol amal qiladi.
+## Alohida LAN serverini sozlash
 
-Tahrirlash oynasida “Yangi tashkilot” orqali yozuv qo‘shiladi. Dastur ochilganda va har daqiqada asosiy ro‘yxatdagi o‘zgarishlarni tekshiradi. Serverga ulanish mavjud bo‘lsa, barcha rollar yangi ma’lumotlarni avtomatik oladi. Tahrirlash oynasi ochiq bo‘lsa, dastur ma’lumotlarni u yopilgandan keyingi tekshiruvda qo‘llaydi.
+1. Yuklab olish sahifasidagi **Alohida server ilovasi**ni yuklab olib, server kompyuterida oching.
+2. Migratsiya kerak bo‘lsa, avval yuqoridagi JSON faylini import qiling. Keyin administrator kaliti bilan serverni ishga tushiring.
+3. Server ilovasida ko‘rsatilgan xususiy IP manzilni mijozlarga yuboring. Kompyuterda bir nechta IP bo‘lsa, Ethernet/Wi-Fi adapterining jismoniy LAN manzilidan foydalaning; imkon bo‘lsa routerda DHCP reservation belgilang.
+4. **Sertifikatni eksport qilish** tugmasi bilan `.cer` faylini oling. Uni mijozlarga ishonchli shaxsiy kanal orqali bering va SHA-256 barmoq izini alohida solishtiring.
+5. Mijoz desktop ilovasida **Sozlamalar → Mahalliy serverga ulanish…** ni ochib sertifikatni o‘rnating, so‘ng `https://<server-IP>:8765` manzilini saqlang.
+6. Administrator **Web-admin** orqali panelga kiradi. Oddiy foydalanuvchilar LAN panelini boshqara olmaydi; har qanday administrator kalitini maxfiy saqlang.
 
-Serverdagi yozuv bilan mahalliy tahrir to‘qnashsa, asosiy ro‘yxatda server nusxasi ko‘rinadi. Yuborilmagan tahrirni “Tahrirlash” oynasidagi “[Navbat]” yozuvidan ochish mumkin.
+Server `LocalAppData\Tashkilotlar\lan.dat` faylida Windows foydalanuvchisiga bog‘langan himoya bilan saqlanadi. Server ilovasi yopilganda LAN xizmati to‘xtaydi. Zaxira nusxasini faqat server to‘xtatilgan paytda oling. Windows hisobini va server kompyuterini himoyalang.
 
-Admin o‘chirgan tashkilot yangilanish orqali boshqa nusxalardan ham olib tashlanadi. “Tarix”da faqat oxirgi bosilgan yoki tahrirlab saqlangan tashkilot ko‘rinadi. Qidirish va ro‘yxatni aylantirish tanlovni o‘zgartirmaydi. Tarix va rang rejimi har bir qurilmada alohida saqlanadi.
+## Nashr qilish
 
-## Yangi versiyani chiqarish
+Yangi versiya uchun `Build.ps1` desktop va alohida server ilovalarini yig‘adi, sinaydi, shifrlangan yuklab olish paketini tayyorlaydi va `Publish.ps1` orqali GitHub/Vercel’ga yuboradi. Nashrdan keyin Vercel’da faqat yuklab olish fayllari va migratsiya eksporti qoladi; dastur ichidan Vercel API’ga ma’lumot yuborilmaydi.
 
-App.cs o‘zgartirilgach, shu papkada PowerShell orqali quyidagi buyruqni bajaring. Har safar oldingisidan kattaroq versiya raqamini tanlang.
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -Version 1.8.1 -Notes "LAN server ajratildi" -Publish
 
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -Version 1.2.1 -Publish
-
-Buyruq dasturni yig‘adi, sinaydi, shifrlaydi, imzolaydi va GitHub main orqali Vercel saytiga yuboradi. Faqat mahalliy sinov uchun -Publish qismini olib tashlang. Dasturda “Yangilash” tugmasi bosilganda yangi versiya taklif etiladi.
-
-private/sign.xml imzolash kaliti va Yuklab-olish-kaliti.txt faylini xavfsiz joyda zaxiralang. Ularni o‘zgartirish eski nusxalarning yangilanishiga xalaqit beradi. private papkasini, Asos.xlsx, mahalla.xml, dastur EXE faylini va butun loyiha papkasini ochiq saytga yuklamang. Asos.xlsx fayli o‘zgarsa mahalliy tahrirlar boshqa faylga bog‘lanadi. Asosiy bazani almashtirishdan oldin tahrirlarni ko‘chirish zarur.
-
-
-
-## 1.2.0 va keyingi versiyalar
-
-1.2.0 yangi imzo va yuklash kalitlarini ishlatadi. Eski nusxalar uchun saytdan bir marta qayta yuklash kerak. Yangi kalitni alohida shaxsiy kanal orqali bering.
-
-Yozuvlar navbatga tushadi. GitHub Actions har besh daqiqaga rejalashtirilgan, ammo kechikishi mumkin. U shifrlangan paketni tashkilot-sync tarmog‘iga joylaydi. Vercel ushbu paketni GitHub’dan qayta olib tekshirgach tahrirlarni tarqatadi. Ilova yangiliklarni har daqiqada tekshiradi.
-
-Nashr uchun faqat Publish.ps1 dagi fayllardan foydalaning. Mahalliy papkani to‘liq GitHub’ga yubormang. Maxfiy fayllarni .gitignore bilan himoyalash oldin yuklangan fayllarni tarixdan olib tashlamaydi.
-
-## VS Code terminalidan nashr qilish
-
-Faqat sayt matni yoki ko‘rinishini yangilash uchun quyidagi buyruqni bajaring. Bu buyruq dastur versiyasini o‘zgartirmaydi.
-
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Publish.ps1 -SiteOnly
-
-Loyiha papkasida VS Code terminalini ochib quyidagi buyruqni bajaring.
-
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Deploy.ps1
-
-Yoki Terminal menyusidan Run Task orqali “Tashkilotlar: GitHub orqali nashr qilish” vazifasini tanlang. Dastur saytdagi versiyaning oxirgi raqamini birga oshiradi. Istalgan versiyani belgilash uchun buyruq oxiriga -Version 1.3.0 kabi parametr kiriting.
-
-Nashr sinovlardan keyin tasdiqlangan fayllarni GitHub main tarmog‘iga yuboradi. Vercel avtomatik ravishda shu commitdan saytni yig‘adi. Terminal commit, versiya va paket xeshini tekshirib natijani ko‘rsatadi. Tekshiruv vaqti tugasa, qayta nashr qilishdan oldin Vercel deploy holatini tekshiring. Odatdagi tashkilot tahrirlari uchun Deploy.ps1 ishga tushirilmaydi. Ular GitHub Actions navbati orqali almashiladi.
-
-## Ro‘yxatdan o‘tish va administrator
-
-Sayt administratori “Ro‘yxatdan o‘tish tokeni” bo‘limida 1 yoki 3 soatni tanlab, “Token yaratish”ni bosadi. “Nusxalash” orqali tokenni oling va 5 tagacha foydalanuvchiga shaxsiy kanal orqali yuboring. O‘chirilgan profil ham shu beshta o‘ringa hisoblanadi. Yuklab olish kaliti alohida qoladi. Foydalanuvchi birinchi ochishda internetga ulanib, 2–50 belgili ism va tokenni kiritadi. Besh o‘rin band bo‘lganda yoki token muddati tugaganda keyingi foydalanuvchi uchun yangi token yarating. Muvaffaqiyatli ro‘yxatdan o‘tgach, shu Windows profilida dastur internetsiz ham ochiladi.
-
-Administrator https://tashkilot.vercel.app/#admin manzilida alohida kalit bilan ro‘yxatni ochadi. “Yangilash” yangi ro‘yxatni oladi. “Chiqish” yoki bo‘limni yopish ro‘yxatni yashiradi. Besh daqiqadan so‘ng kalitni qayta kiritish kerak. Administrator kalitini faqat shaxsiy himoyalangan joyda saqlang va GitHub’ga yubormang.
-
-## Mahalliy tarmoq serveri
-
-1.7.9 dan boshlab umumiy ro‘yxatni Vercel API’siz bir LAN ichida ishlatish mumkin. Server bo‘ladigan administrator kompyuterida dasturni ochib, **Sozlamalar → Mahalliy tarmoq serveri va web-admin** bo‘limidan mavjud administrator kalitini kiriting va serverni yoqing. Server ilova ochiq turganda ishlaydi; kompyuter yoki dastur o‘chiq bo‘lsa, boshqa foydalanuvchilar o‘zgarish yubora yoki ololmaydi.
-
-Serverga qo‘shilish:
-
-1. Server oynasida ko‘rsatilgan tarmoq manzilini foydalanuvchilarga yuboring. Kompyuterda bir nechta IP manzil bo‘lsa, jismoniy Ethernet/Wi-Fi tarmog‘idagi manzilni tanlang; `vEthernet` kabi virtual adapter manzili boshqa kompyuterlardan ochilmasligi mumkin. Tarmoq IP manzili o‘zgarmasligi uchun routerda DHCP reservation yoki statik IP belgilang.
-2. Server oynasidagi **Sertifikat** tugmasi bilan `.cer` sertifikatini eksport qiling. Uni foydalanuvchilarga ishonchli, shaxsiy kanal orqali bering; sertifikat barmoq izini ham alohida solishtiring.
-3. Har bir mijoz kompyuterida dasturni ochib, shu bo‘limdan **Sertifikatni o‘rnatish…** ni tanlang, barmoq izini tekshiring, so‘ng server manzilini `https://<server-IP>:8765` ko‘rinishida kiriting va saqlang. Dasturni qayta oching.
-4. Administrator server dasturidagi **Web-admin** tugmasi orqali LAN panelini ochib, `#admin` orqali kirsin va token yaratsin. LAN’da ro‘yxatdan o‘tgan foydalanuvchilar hamda so‘rovlar faqat shu LAN panelida ko‘rinadi; Vercel’dagi `#admin` boshqa server ma’lumotlarini ko‘rsatadi. Foydalanuvchilar ism va token bilan bir marta ro‘yxatdan o‘tgach, keyingi ishga tushirishda token talab qilinmaydi.
-
-Web-admin va boshqaruv API faqat administrator kaliti yoki admin profili bilan ochiladi. Panelda foydalanuvchilarni boshqarish, rollarni o‘zgartirish, token yaratish va so‘rovlarni tasdiqlash/rad etish mumkin. Oddiy foydalanuvchi o‘zgarishlari tasdiqlangach, LAN’dagi dasturlarga bir daqiqa ichida yetadi. Administrator kompyuterida oldindan sinxronlangan umumiy yozuvlar server birinchi marta yoqilganda ko‘chiriladi. Boshqa kompyuterlardagi yuborilmagan oflayn tahrirlarni serverga ulangach tekshirib qayta yuboring.
-
-Server sertifikati host kompyuterda joriy Windows foydalanuvchisining **Trusted Root Certification Authorities** omboriga avtomatik o‘rnatiladi. Har bir mijoz kompyuterida **Sertifikatni o‘rnatish…** tugmasini bosing, administratordan ishonchli kanal orqali olgan sertifikatni o‘rnating va fingerprintni alohida solishtiring. Server yoqilganda Windows Firewall so‘rasa, faqat xususiy tarmoq uchun ruxsat bering. Serverning `lan.dat` ombori host Windows profiliga bog‘langan himoya bilan shifrlanib `LocalAppData\Tashkilotlar` ichida saqlanadi. Host kompyuterga kirish huquqiga ega shaxslar server ma’lumotlariga ham kira olishi mumkin; Windows hisobini himoyalang va zaxira nusxasini faqat dastur yopiq paytda oling.
-
-Bu rejim Vercel’dagi ommaviy yuklab olish sahifasini almashtirmaydi; faqat umumiy tashkilot ma’lumotlari va admin web-panelini LAN server orqali beradi. LAN serverga o‘tganda, avval Vercel’da ishlatilgan profilni yangi serverda bir marta qayta ro‘yxatdan o‘tkazish talab qilinadi. Vercel API’ga qaytish uchun **Vercel rejimiga qaytish** tugmasini bosing va dasturni qayta oching.
-
-## Bildirishnomalar
-
-1.4.0 dan boshlab sarlavha yonidagi qo‘ng‘iroqcha o‘qilmagan xabarlar sonini ko‘rsatadi. 1.5.1 dan boshlab faqat administrator bildirishnomalarida tahrir vaqti, foydalanuvchi kiritgan nom, tashkilot va o‘zgargan qiymatlar ko‘rinadi. Foydalanuvchi nomi parolsiz ro‘yxatdan o‘tishda kiritilgan ism bo‘lib, tasdiqlangan shaxsni bildirmaydi. Oldingi dasturda tahrirlangan yozuvlarda muallif ko‘rsatilmasligi mumkin. Almashuvda har bir tashkilotning oxirgi 20 tagacha tahriri paket hajmiga qarab uzatiladi. Qabul qilingan xabarlar Windows profilida saqlanadi. Bildirishnomalar ochilganda ro‘yxat o‘qilgan deb belgilanadi.
-
-Nashr paytida foydalanuvchilarga ko‘rinadigan izohni -Notes parametri orqali kiriting. Parametr berilmasa va shu versiya uchun Yangiliklar.txt da matn bo‘lmasa, terminal uni so‘raydi. Izohga maxfiy ma’lumot kiritmang.
-
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Deploy.ps1 -Notes "Qidiruv tezlashtirildi. / Hisobot oynasi yangilandi."
+Mahalliy sinov uchun `-Publish` parametrini olib tashlang. Server kompyuteri va mijozlardagi ilovalarni yangi versiyaga qo‘lda almashtiring. Ishlayotgan serverni yangilashdan oldin to‘xtating. `private\` papkasini, imzolash/yuklab olish kalitlarini, shaxsiy ma’lumotlar bazasini yoki migratsiya faylini GitHub’ga joylamang.

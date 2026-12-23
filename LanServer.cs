@@ -24,7 +24,7 @@ static class LanServer {
  static LanData data;
  static bool selfTest;
  public static string SelfTestFailure{get;private set;}
- static readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=5000000};
+ static readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=12000000};
  static string Root{get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tashkilotlar");}}
  static string DataPath{get{return Path.Combine(Root,"lan.dat");}}
  static string CertPath{get{return Path.Combine(Root,"lan.pfx");}}
@@ -32,10 +32,18 @@ static class LanServer {
  static string PasswordPath{get{return Path.Combine(Root,"lan.pass");}}
  static string UrlPath{get{return Path.Combine(Root,"server.url");}}
  public static bool Running{get{return listener!=null;}}
- public static bool IsConfigured{get{return File.Exists(UrlPath);}}
+ public static bool IsConfigured{
+  get{
+   if(!File.Exists(UrlPath))return false;
+   try{ValidateUrl(File.ReadAllText(UrlPath).Trim());return true;}
+   catch(InvalidDataException){return false;}
+  }
+ }
  public static string Endpoint{
   get{
-   string root=File.Exists(UrlPath)?File.ReadAllText(UrlPath).Trim():"https://tashkilot.vercel.app";
+   if(!File.Exists(UrlPath))throw new InvalidOperationException("LAN server manzili sozlanmagan.");
+   string root=File.ReadAllText(UrlPath).Trim();
+   ValidateUrl(root);
    return root.TrimEnd('/')+"/api/records";
   }
  }
@@ -54,7 +62,8 @@ static class LanServer {
     .SelectMany(n=>{
      var properties=n.GetIPProperties();
      bool gateway=properties.GatewayAddresses.Any(g=>g.Address.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.Any.Equals(g.Address));
-     return properties.UnicastAddresses.Where(a=>a.Address.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a.Address))
+     return properties.UnicastAddresses.Where(a=>a.Address.AddressFamily==AddressFamily.InterNetwork&&
+       !IPAddress.IsLoopback(a.Address)&&IsLanHost(a.Address.ToString()))
       .Select(a=>new{address=a.Address.ToString(),gateway=gateway});
     }).OrderByDescending(x=>x.gateway).ThenBy(x=>x.address).ToArray();
    return available.Length==0?null:available[0].address;
@@ -62,15 +71,25 @@ static class LanServer {
  }
  public static string UrlFor(string host){return "https://"+host+":"+Port;}
  public static void Configure(string url){
+  Uri parsed=ValidateUrl(url);
+  Directory.CreateDirectory(Root);
+  File.WriteAllText(UrlPath,parsed.GetLeftPart(UriPartial.Authority),Encoding.UTF8);
+ }
+ static Uri ValidateUrl(string url){
   Uri parsed;
   if(String.IsNullOrWhiteSpace(url)||!Uri.TryCreate(url.Trim(),UriKind.Absolute,out parsed)||parsed.Scheme!="https"||parsed.Port!=Port||
    parsed.UserInfo!=""||parsed.AbsolutePath!="/"||parsed.Query!=""||parsed.Fragment!="")
    throw new InvalidDataException("HTTPS manzilini to‘liq kiriting.");
-  Directory.CreateDirectory(Root);
-  File.WriteAllText(UrlPath,parsed.GetLeftPart(UriPartial.Authority),Encoding.UTF8);
+  if(!IsLanHost(parsed.Host))throw new InvalidDataException("Faqat xususiy LAN IP manzilidan foydalaning; internet manzillariga ulanish taqiqlangan.");
+  return parsed;
  }
- public static void UseVercel(){
-  if(File.Exists(UrlPath))File.Delete(UrlPath);
+ static bool IsLanHost(string host){
+  if(String.Equals(host,"localhost",StringComparison.OrdinalIgnoreCase))return true;
+  IPAddress address;
+  if(!IPAddress.TryParse(host,out address)||address.AddressFamily!=AddressFamily.InterNetwork)return false;
+  byte[] b=address.GetAddressBytes();
+  return b[0]==10||b[0]==127||(b[0]==172&&b[1]>=16&&b[1]<=31)||
+   (b[0]==192&&b[1]==168)||(b[0]==169&&b[1]==254);
  }
  public static string CertificateFile{get{return PublicCertPath;}}
  public static void ImportCertificate(string path){
@@ -105,6 +124,133 @@ static class LanServer {
    }
   }
   return UrlFor(PreferredAddress??"localhost");
+ }
+ public static string StartHost(string adminKey,string name){
+  if(AuthorizationHash("Bearer "+(adminKey??"").Trim())!=Release.AdminHash)
+   throw new UnauthorizedAccessException("Administrator kaliti noto‘g‘ri.");
+  string profileId;
+  lock(gate){
+   EnsureData();
+   LanProfile host=String.IsNullOrEmpty(data.hostProfileId)?null:
+    data.profiles.Values.FirstOrDefault(x=>x.id==data.hostProfileId&&!x.deleted);
+   if(host==null){
+    profileId=Guid.NewGuid().ToString("N");
+    data.hostProfileId=profileId;
+    SaveData();
+   }else{
+    profileId=host.id;
+    data.hostProfileId=profileId;
+    SaveData();
+   }
+  }
+  return Start(adminKey,profileId,name,null,null,null);
+ }
+ public static string ImportMigration(string path){
+  if(listener!=null)throw new InvalidOperationException("Importdan oldin LAN serverni to‘xtating.");
+  var file=new FileInfo(path);
+  if(!file.Exists||file.Length>12000000)throw new InvalidDataException("Ko‘chirish fayli yo‘q yoki hajmi juda katta.");
+  var bundle=json.Deserialize<LanMigrationBundle>(File.ReadAllText(path,Encoding.UTF8));
+  if(bundle==null||bundle.format!="tashkilotlar-vercel-v1"||bundle.profiles==null||bundle.invites==null||
+   bundle.rows==null||bundle.requests==null||bundle.revoked==null)throw new InvalidDataException("Ko‘chirish fayli formati noto‘g‘ri.");
+  byte[] inviteKey;
+  try{inviteKey=Convert.FromBase64String(bundle.inviteKey);}catch{throw new InvalidDataException("Takliflar kaliti noto‘g‘ri.");}
+  if(inviteKey.Length!=32)throw new InvalidDataException("Takliflar kaliti noto‘g‘ri.");
+  var importedRows=new List<LanRow>();
+  foreach(var item in bundle.rows){
+   if(item==null)throw new InvalidDataException("Yozuv formati noto‘g‘ri.");
+   if(!String.IsNullOrEmpty(item.legacy)){
+    string[] parts=item.legacy.Split('|');
+    if(parts.Length!=3||!Regex.IsMatch(parts[0],@"^(b[0-9]{1,5}|n[a-f0-9]{32}|n[a-f0-9]{64})$")||
+     !Regex.IsMatch(parts[1],@"^[a-f0-9]{32}$"))throw new InvalidDataException("Eski yozuv formati noto‘g‘ri.");
+    XElement payload=OpenMigrationRow(parts);
+    item.id=parts[0];item.rev=parts[1];item.kind=(string)payload.Attribute("type");
+    item.removed=(bool?)payload.Attribute("removed")==true;
+    item.values=payload.Elements("v").Select(x=>x.Value).ToArray();
+    item.events=payload.Elements("change").Select(x=>new LanEvent{
+     rev=(string)x.Attribute("id"),who=(string)x.Attribute("who")??"Muallif noma’lum",
+     at=TicksToIso((string)x.Attribute("at")),title=(string)x.Attribute("title")??"Tahrir",detail=x.Value
+    }).ToArray();
+   }
+   if(!Regex.IsMatch(item.id??"",@"^(b[0-9]{1,5}|n[a-f0-9]{32}|n[a-f0-9]{64})$")||
+    !Regex.IsMatch(item.rev??"",@"^[a-f0-9]{32}$")||String.IsNullOrEmpty(item.kind)||
+    !ValidFields(item.values))throw new InvalidDataException("Tashkilot yozuvi noto‘g‘ri.");
+   importedRows.Add(new LanRow{id=item.id,rev=item.rev,values=item.values,kind=item.kind,
+    removed=item.removed,events=item.events??new LanEvent[0]});
+  }
+  foreach(var profile in bundle.profiles){
+   if(profile==null||!Regex.IsMatch(profile.id??"",@"^[a-f0-9]{32}$")||!ValidName(profile.name)||
+    !(profile.role=="normal"||profile.role=="permanent"||profile.role=="view"))throw new InvalidDataException("Foydalanuvchi profili noto‘g‘ri.");
+  }
+  foreach(var invite in bundle.invites){
+   if(invite==null||!Regex.IsMatch(invite.id??"",@"^[a-f0-9]{64}$")||
+    (!invite.deleted&&!Regex.IsMatch(invite.token??"",@"^[A-Za-z0-9_-]{43}$")))throw new InvalidDataException("Taklif tokeni noto‘g‘ri.");
+   if(!invite.deleted){
+    byte[] token;
+    try{token=FromBase64Url(invite.token);}catch{throw new InvalidDataException("Taklif tokeni noto‘g‘ri.");}
+    if(token.Length!=32||InviteId(token)!=invite.id||
+     !MigrationInviteTag(inviteKey,token.Take(16).ToArray()).Take(16).SequenceEqual(token.Skip(16)))
+     throw new InvalidDataException("Taklif tokeni tekshiruvdan o‘tmadi.");
+   }
+  }
+  var importedRequests=new List<LanProposal>();
+  foreach(var proposal in bundle.requests){
+   if(proposal==null||!Regex.IsMatch(proposal.rev??"",@"^[a-f0-9]{32}$")||
+    !Regex.IsMatch(proposal.id??"",@"^(b[0-9]{1,5}|n[a-f0-9]{32}|n[a-f0-9]{64})$")||
+    !(proposal.@base=="0"||Regex.IsMatch(proposal.@base??"",@"^[a-f0-9]{32}$"))||
+    !ValidFields(proposal.values)||proposal.old==null||(proposal.old.Length>0&&!ValidFields(proposal.old)))
+    throw new InvalidDataException("Tasdiqlash so‘rovi noto‘g‘ri.");
+   if(Regex.IsMatch(proposal.owner??"",@"^[a-f0-9]{32}$"))proposal.owner=ProfileKey(proposal.owner);
+   if(!Regex.IsMatch(proposal.owner??"",@"^[a-f0-9]{64}$"))throw new InvalidDataException("So‘rov egasi noto‘g‘ri.");
+   importedRequests.Add(proposal);
+  }
+  foreach(var item in bundle.revoked)
+   if(!Regex.IsMatch(item.Key??"",@"^[a-f0-9]{64}$")||
+    !(item.Value=="1"||Regex.IsMatch(item.Value??"",@"^[a-f0-9]{64}$")))
+    throw new InvalidDataException("Bekor qilingan profil qaydi noto‘g‘ri.");
+  lock(gate){
+   if(listener!=null)throw new InvalidOperationException("Importdan oldin LAN serverni to‘xtating.");
+   EnsureData();
+   if(data.migrationImported)throw new InvalidOperationException("Vercel ma’lumotlari avval import qilingan.");
+   if(data.invites.Count>0&&!String.Equals(data.inviteKey,bundle.inviteKey,StringComparison.Ordinal))
+    throw new InvalidOperationException("Avval mahalliy tokenlarni bekor qiling yoki bo‘sh LAN bazasiga import qiling.");
+   LanData previous=data;
+   data=json.Deserialize<LanData>(json.Serialize(data));
+   try{
+    data.inviteKey=bundle.inviteKey;
+    foreach(var profile in bundle.profiles)data.profiles[profile.id]=profile;
+    foreach(var invite in bundle.invites)data.invites[invite.id]=invite;
+    foreach(var row in importedRows)data.rows[row.id]=row;
+    foreach(var request in importedRequests)data.requests[request.rev]=request;
+    foreach(var item in bundle.revoked)data.revoked[item.Key]=item.Value;
+    if(bundle.noticeClear!=null)data.noticeClear=bundle.noticeClear;
+    data.seeded=true;data.migrationImported=true;
+    SaveData();
+   }catch{data=previous;throw;}
+  }
+  return "profiles="+bundle.profiles.Length+" rows="+importedRows.Count+" requests="+importedRequests.Count;
+ }
+ static byte[] MigrationInviteTag(byte[] key,byte[] body){
+  using(var hmac=new HMACSHA256(key))return hmac.ComputeHash(Encoding.UTF8.GetBytes("registration-v1:").Concat(body).ToArray());
+ }
+ static XElement OpenMigrationRow(string[] parts){
+  byte[] bytes=Convert.FromBase64String(parts[2]),body=bytes.Take(bytes.Length-32).ToArray();
+  if(body.Length<32||!MigrationTag(parts[0],parts[1],body).SequenceEqual(bytes.Skip(body.Length)))
+   throw new InvalidDataException("Eski yozuv imzosi noto‘g‘ri.");
+  using(var aes=Aes.Create()){
+   aes.Key=MigrationSecret("sync-aes");aes.IV=body.Take(16).ToArray();
+   using(var decrypt=aes.CreateDecryptor()){
+    byte[] plain=decrypt.TransformFinalBlock(body,16,body.Length-16);
+    return XElement.Parse(Encoding.UTF8.GetString(plain));
+   }
+  }
+ }
+ static byte[] MigrationSecret(string label){
+  using(var hmac=new HMACSHA256(Convert.FromBase64String(Release.Key)))
+   return hmac.ComputeHash(Encoding.UTF8.GetBytes(label));
+ }
+ static byte[] MigrationTag(string id,string rev,byte[] body){
+  using(var hmac=new HMACSHA256(MigrationSecret("sync-mac")))
+   return hmac.ComputeHash(Encoding.UTF8.GetBytes(id+"|"+rev+"|").Concat(body).ToArray());
  }
  static void Seed(IList<string[]> snapshot,XElement links,Func<string[],string> getType){
   if(snapshot==null||links==null)return;
@@ -331,7 +477,7 @@ static class LanServer {
   if(person==null)throw new HttpStatusException(404,"Missing");
   if(request.method=="DELETE"){
    string key=data.profiles.First(x=>Object.ReferenceEquals(x.Value,person)).Key;
-   person.deleted=true;data.revoked[id]="1";SaveData();return "ok";
+   person.deleted=true;data.revoked[id]=person.invite??"1";SaveData();return "ok";
   }
   if(request.method!="PATCH")throw new HttpStatusException(405,"Method");
   if(input.ContainsKey("blocked"))person.blocked=Convert.ToBoolean(input["blocked"]);
@@ -348,7 +494,7 @@ static class LanServer {
   if(!root)throw new HttpStatusException(403,"Denied");
   if(request.method=="GET")return Json(data.invites.Where(x=>!x.Value.deleted).Select(x=>new{
    id=x.Key,token=x.Value.token,name=x.Value.name,created=x.Value.created,expires=x.Value.expires,
-   used=data.profiles.Values.Count(p=>p.invite==x.Key)
+   used=data.profiles.Values.Count(p=>p.invite==x.Key)+data.revoked.Values.Count(v=>v==x.Key)
   }).OrderByDescending(x=>x.created).ToArray());
   if(request.method=="POST"){
    int hours;if(!Int32.TryParse(request.body,out hours)||!(hours==1||hours==3))throw new HttpStatusException(400,"Invalid");
@@ -400,7 +546,8 @@ static class LanServer {
   LanInvite invite;
   if(!data.invites.TryGetValue(inviteId,out invite)||invite.deleted)throw new HttpStatusException(410,"Revoked");
   if(UtcMilliseconds()>=invite.expires)throw new HttpStatusException(410,"Expired");
-  if(data.profiles.Values.Count(p=>p.invite==inviteId)>=5)throw new HttpStatusException(409,"Token limit reached");
+  if(data.profiles.Values.Count(p=>p.invite==inviteId)+data.revoked.Values.Count(v=>v==inviteId)>=5)
+   throw new HttpStatusException(409,"Token limit reached");
   data.profiles[profileId]=new LanProfile{id=profileId,name=parts[1].Trim().Normalize(),date=DateTime.UtcNow.ToString("o"),invite=inviteId,role="normal"};
   SaveData();return "registered";
  }
@@ -487,6 +634,8 @@ static class LanServer {
   SelfTestFailure="";
   try{
    data=new LanData();data.inviteKey=Convert.ToBase64String(RandomBytes(32));selfTest=true;
+   if(!IsLanHost("192.168.1.50")||!IsLanHost("172.22.32.1")||IsLanHost("tashkilot.vercel.app"))
+    throw new InvalidOperationException("LAN endpoint restrictions");
    var create=ManageInvites(new LanRequest{method="POST",body="1"},true);
    var invite=json.Deserialize<Dictionary<string,object>>(create);
    string token=Convert.ToString(invite["token"]),inviteId=Convert.ToString(invite["id"]);
@@ -530,6 +679,30 @@ static class LanServer {
    string page=Handle(new LanRequest{method="GET",path="/",headers=userHeaders,body=""});
    if(!page.Contains("Tashkilotlar Plus")||!page.Contains("id=\"source\""))
     throw new InvalidOperationException("admin web resource");
+   string migratedId=new string('e',32),revokedId=ProfileKey(new string('f',32)),migrationRev=new string('d',32);
+   var migration=new LanMigrationBundle{
+    format="tashkilotlar-vercel-v1",inviteKey=data.inviteKey,
+    profiles=new[]{new LanProfile{id=migratedId,name="Migratsiya",date=DateTime.UtcNow.ToString("o"),
+     invite=inviteId,role="normal"}},
+    invites=new[]{data.invites[inviteId]},
+    revoked=new Dictionary<string,string>{{revokedId,inviteId}},
+    rows=new[]{new LanMigrationRow{id="b2",rev=migrationRev,
+     values=new[]{"987654321","Ko‘chirilgan tashkilot","Ism","90","Lavozim"},kind="MTT"}},
+    requests=new[]{new LanProposal{id="b2",@base=migrationRev,rev=new string('a',32),
+     values=new[]{"987654321","So‘rovdagi tashkilot","Ism","90","Lavozim"},old=new string[0],
+     kind="MTT",oldKind="",who="Migratsiya",owner=migratedId,date=DateTime.UtcNow.ToString("o")}}
+   };
+   string migrationPath=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".json");
+   try{
+    File.WriteAllText(migrationPath,Json(migration),Encoding.UTF8);
+    ImportMigration(migrationPath);
+    bool duplicateRejected=false;
+    try{ImportMigration(migrationPath);}catch(InvalidOperationException){duplicateRejected=true;}
+    if(!duplicateRejected)throw new InvalidOperationException("migration should only import once");
+   }finally{if(File.Exists(migrationPath))File.Delete(migrationPath);}
+   if(data.profiles[migratedId].name!="Migratsiya"||data.rows["b2"].values[1]!="Ko‘chirilgan tashkilot"||
+    data.requests[new string('a',32)].owner!=ProfileKey(migratedId)||data.revoked[revokedId]!=inviteId)
+    throw new InvalidOperationException("migration import");
    return ok;
   }catch(Exception ex){SelfTestFailure=ex.GetType().Name+": "+ex.Message;return false;}
   finally{data=saved;selfTest=oldTest;}
@@ -548,6 +721,8 @@ sealed class LanData {
   requests=new Dictionary<string,LanProposal>();
  }
  public string inviteKey{get;set;}
+ public string hostProfileId{get;set;}
+ public bool migrationImported{get;set;}
  public bool seeded{get;set;}
  public LanNotice noticeClear{get;set;}
  public Dictionary<string,LanProfile> profiles{get;set;}
@@ -562,88 +737,14 @@ sealed class LanRow {public string id{get;set;} public string rev{get;set;} publ
 sealed class LanEvent {public string rev{get;set;} public string who{get;set;} public string at{get;set;} public string title{get;set;} public string detail{get;set;}}
 sealed class LanProposal {public string id{get;set;} public string @base{get;set;} public string rev{get;set;} public string[] values{get;set;} public string[] old{get;set;} public string kind{get;set;} public string oldKind{get;set;} public bool remove{get;set;} public string who{get;set;} public string owner{get;set;} public string date{get;set;} public string detail{get;set;}}
 sealed class LanNotice {public long at{get;set;} public string release{get;set;}}
-
-partial class App {
- void LocalNetworkSettings(){
-  using(var form=new System.Windows.Forms.Form{
-   Text="Mahalliy tarmoq serveri",StartPosition=System.Windows.Forms.FormStartPosition.CenterParent,
-   ClientSize=new System.Drawing.Size(620,400),FormBorderStyle=System.Windows.Forms.FormBorderStyle.FixedDialog,
-   MaximizeBox=false,MinimizeBox=false,Font=Font,BackColor=BackColor
-  }){
-   var label=new System.Windows.Forms.Label{Text="Server manzili (HTTPS)",Left=22,Top=20,Width=570,Height=25};
-   var address=new System.Windows.Forms.TextBox{Left=22,Top=48,Width=570,Height=28,Text=LanServer.ConfiguredUrl};
-   if(address.Text=="")address.Text="https://";
-   var keyLabel=new System.Windows.Forms.Label{Text="Serverni yoqish uchun administrator kaliti",Left=22,Top=91,Width=570,Height=25};
-   var key=new System.Windows.Forms.TextBox{Left=22,Top=119,Width=570,UseSystemPasswordChar=true};
-   var info=new System.Windows.Forms.Label{
-    Left=22,Top=157,Width=570,Height=92,
-    Text="Server shu dastur ishlayotgan kompyuterda va dastur ochiq turganda ishlaydi. Foydalanuvchilar shu LAN manziliga ulanadi. Server sertifikati ushbu Windows hisobiga avtomatik o‘rnatiladi; mijoz kompyuterlariga sertifikatni ishonchli tarzda yetkazing. Windows Firewall so‘rasa, faqat Private networks uchun ruxsat bering."
-   };
-   var status=new System.Windows.Forms.Label{Left=22,Top=252,Width=570,Height=46,ForeColor=teal};
-   var start=new System.Windows.Forms.Button{Text="Serverni yoqish",Left=22,Top=310,Width=132,Height=42};
-   var stop=new System.Windows.Forms.Button{Text="To‘xtatish",Left=164,Top=310,Width=112,Height=42};
-   var save=new System.Windows.Forms.Button{Text="Manzilni saqlash",Left=286,Top=310,Width=136,Height=42};
-   var open=new System.Windows.Forms.Button{Text="Web-admin",Left=432,Top=310,Width=102,Height=42};
-   var cert=new System.Windows.Forms.Button{Text="Sertifikat",Left=544,Top=310,Width=76,Height=42};
-   foreach(var button in new[]{start,stop,save,open,cert}){
-    button.BackColor=teal;button.ForeColor=System.Drawing.Color.White;
-    button.FlatStyle=System.Windows.Forms.FlatStyle.Flat;button.FlatAppearance.BorderSize=0;
-   }
-   form.Controls.AddRange(new System.Windows.Forms.Control[]{label,address,keyLabel,key,info,status,start,stop,save,open,cert});
-   status.Text=LanServer.Running?"Server ishlayapti. LAN IP: "+String.Join(", ",LanServer.Addresses):"Server o‘chiq.";
-   start.Click+=async delegate{
-    start.Enabled=false;
-    try{
-     if(String.IsNullOrEmpty(userName)||String.IsNullOrEmpty(credential))throw new InvalidOperationException("Avval administrator profiliga kiring.");
-     string local=LanServer.Start(key.Text,credential,userName,data,syncState,OrgType);
-     key.Clear();LanServer.Configure(local);address.Text=local;
-     status.Text="Tarmoq manzili: "+local+" · server faol.";
-     await RefreshAccess();
-    }catch(Exception ex){status.Text=ex.Message;}
-    finally{start.Enabled=true;}
-   };
-   stop.Click+=delegate{
-    LanServer.Stop();status.Text="Server to‘xtatildi.";
-   };
-   save.Click+=delegate{
-    try{
-     LanServer.Configure(address.Text);
-     status.Text="Manzil saqlandi. O‘zgarishlar uchun dasturni qayta oching.";
-    }catch(Exception ex){status.Text=ex.Message;}
-   };
-   open.Click+=delegate{
-    try{System.Diagnostics.Process.Start(address.Text.TrimEnd('/')+"/#admin");}
-    catch(Exception ex){status.Text="Web-admin ochilmadi: "+ex.Message;}
-   };
-   cert.Click+=delegate{
-    if(LanServer.Running&&!File.Exists(LanServer.CertificateFile)){status.Text="Sertifikat topilmadi.";return;}
-    if(!File.Exists(LanServer.CertificateFile)){status.Text="Avval serverni yoqing.";return;}
-    using(var dialog=new System.Windows.Forms.SaveFileDialog{FileName="tashkilotlar-lan.cer",Filter="Sertifikat (*.cer)|*.cer"}){
-     if(dialog.ShowDialog(form)==System.Windows.Forms.DialogResult.OK)File.Copy(LanServer.CertificateFile,dialog.FileName,true);
-    }
-   };
-   var install=new System.Windows.Forms.Button{Text="Sertifikatni o‘rnatish…",Left=22,Top=358,Width=180,Height=26};
-   var useVercel=new System.Windows.Forms.Button{Text="Vercel rejimiga qaytish",Left=365,Top=358,Width=227,Height=26};
-   useVercel.Click+=delegate{
-    try{
-     LanServer.UseVercel();address.Text="https://";
-     status.Text="Vercel manzili tiklandi. O‘zgarishlar uchun dasturni qayta oching.";
-    }catch(Exception ex){status.Text="Manzilni tozalab bo‘lmadi: "+ex.Message;}
-   };
-   install.Click+=delegate{
-    using(var dialog=new System.Windows.Forms.OpenFileDialog{Filter="Sertifikat (*.cer)|*.cer"}){
-     if(dialog.ShowDialog(form)!=System.Windows.Forms.DialogResult.OK)return;
-     try{
-      string fingerprint;
-      using(var certificate=new X509Certificate2(dialog.FileName))
-       fingerprint=BitConverter.ToString(SHA256.Create().ComputeHash(certificate.RawData)).Replace("-"," ");
-      if(System.Windows.Forms.MessageBox.Show(form,"Faqat administratordan ishonchli kanal orqali olgan sertifikatni o‘rnating.\n\nSHA-256:\n"+fingerprint+"\n\nIshonchli sertifikat sifatida o‘rnatasizmi?","Sertifikatni tekshiring",System.Windows.Forms.MessageBoxButtons.YesNo,System.Windows.Forms.MessageBoxIcon.Warning)!=System.Windows.Forms.DialogResult.Yes)return;
-      LanServer.ImportCertificate(dialog.FileName);status.Text="Sertifikat o‘rnatildi. Server manzilini saqlang.";
-     }catch(Exception ex){status.Text="Sertifikat o‘rnatilmadi: "+ex.Message;}
-    }
-   };
-   form.Controls.AddRange(new System.Windows.Forms.Control[]{install,useVercel});
-   form.ShowDialog(this);
-  }
- }
+sealed class LanMigrationBundle {
+ public string format{get;set;} public string inviteKey{get;set;}
+ public LanProfile[] profiles{get;set;} public LanInvite[] invites{get;set;}
+ public Dictionary<string,string> revoked{get;set;} public LanMigrationRow[] rows{get;set;}
+ public LanProposal[] requests{get;set;} public LanNotice noticeClear{get;set;}
+}
+sealed class LanMigrationRow {
+ public string id{get;set;} public string rev{get;set;} public string[] values{get;set;}
+ public string kind{get;set;} public bool removed{get;set;} public LanEvent[] events{get;set;}
+ public string legacy{get;set;}
 }

@@ -178,6 +178,34 @@ export async function profiles(db,req,admin,client){
  }
  return reply("Busy",503);
 }
+export async function migrationExport(db,registry,admin){
+ if(!admin)return reply("Denied",403);
+ const [savedProfiles,savedDirectory]=await Promise.all([
+  registry.get("profiles",{type:"json"}),
+  db.get("directory",{type:"json"})
+ ]);
+ const profileStore=savedProfiles||{},directory=savedDirectory||{live:{},queue:{},requests:{}};
+ const profileKeyValue=await secret(registry),dataKey=await secret(db);
+ const profiles=[],invites=[],revoked={};
+ for(const [id,cipher] of Object.entries(profileStore)){
+  if(/^[a-f0-9]{32}$/.test(id)){
+   const person=open(profileKeyValue,cipher);
+   profiles.push({id,...person,role:person.role||"normal",admin:person.admin===true,blocked:person.blocked===true});
+  }
+  else if(id.startsWith("invite:")){
+   const invite=open(profileKeyValue,cipher);
+   invites.push({...invite,id:id.slice(7)});
+  }else if(/^[a-f0-9]{64}$/.test(id))revoked[id]=open(profileKeyValue,cipher).invite||"1";
+ }
+ const noticeClear=profileStore.notificationClear?open(profileKeyValue,profileStore.notificationClear):null;
+ const rows=Object.values({...((directory&&directory.live)||{}),...((directory&&directory.queue)||{})}).map(row=>{
+  const [id,rev]=row.split("|"),packet=readNew(dataKey,row);
+  return packet?{id,rev,values:packet.values,kind:packet.kind,removed:packet.removed,events:packet.events||[]}:{legacy:row};
+ });
+ const requests=Object.values((directory&&directory.requests)||{}).map(item=>open(dataKey,item));
+ return json({format:"tashkilotlar-vercel-v1",inviteKey:profileKeyValue.toString("base64"),
+  profiles,invites,revoked,rows,requests,noticeClear});
+}
 const rowId=/^(b[0-9]{1,5}|n[a-f0-9]{32}|n[a-f0-9]{64})$/;
 const revision=/^[a-f0-9]{32}$/;
 function validFields(a){
