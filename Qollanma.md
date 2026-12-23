@@ -4,13 +4,53 @@ Sayt https://tashkilot.vercel.app/
 
 Foydalanuvchiga sayt havolasini va Yuklab-olish-kaliti.txt ichidagi kalitni alohida, shaxsiy kanal orqali bering. Birinchi yuklashdan so‘ng Windows dasturini foydalanuvchi yozish huquqiga ega papkada saqlang. Yangilash uchun boshqa ochiq nusxalarni yoping.
 
+## Foydalanish qo‘llanmasi
+
+### Dasturni o‘rnatish va ro‘yxatdan o‘tish
+
+1. Administrator yuborgan sayt havolasini ochib, Yuklab-olish-kaliti.txt ichidagi yuklab olish kaliti bilan dasturni yuklab oling. Havola va kalitni bir xil ochiq joyda tarqatmang.
+2. Yuklangan dasturni yozish huquqingiz bor papkaga saqlang va ishga tushiring. Windows profilida dastur birinchi marta ochilganda ismingizni kiriting.
+3. Administrator yuborgan ro‘yxatdan o‘tish tokenini kiriting. Har bir profil ro‘yxatdan o‘tgach token shu Windows profilida qayta so‘ralmaydi; bitta token bilan 5 tagacha profil ro‘yxatdan o‘tishi mumkin. Yangi kompyuter yoki Windows profilida foydalanish uchun administrator bilan bog‘laning.
+4. Dastur yangilanishni taklif qilsa, uni o‘rnating. Yangilashdan oldin boshqa ochiq nusxalarni yoping.
+
+Ilova Vercel serveriga yoki tashkilot tanlagan LAN serveriga ulanadi. Admin panel va ilovalar bir xil server manzilidan foydalanishi kerak: Vercel va LAN ma’lumotlari alohida saqlanadi. LAN server ishlatilsa, administrator bergan HTTPS manzilini sozlang va server sertifikatini ishonchli kanal orqali olib o‘rnating. Panelda ko‘rsatilgan “Ma’lumot manbai” manzili ro‘yxatdan o‘tishda ishlatilgan server manzili bilan bir xil ekanini tekshiring. Batafsil ko‘rsatma uchun “Mahalliy tarmoq serveri” bo‘limiga qarang.
+
+### Oddiy foydalanuvchi uchun
+
+1. Asosiy oynada kerakli tashkilotni STIR, tashkilot nomi, ism, telefon yoki lavozim bo‘yicha qidiring. Tashkilot turi filtridan foydalanish mumkin. “Tozalash” qidiruv maydonlarini bo‘shatadi. Qiymatni bosish uni nusxalaydi.
+2. Tahrirlash huquqingiz bo‘lsa, “Tahrirlash”ni bosing. Mavjud tashkilotni tanlab ma’lumotlarini o‘zgartiring yoki “+ Yangi tashkilot” orqali yangi yozuv kiriting. Kerakli aloqa qatorlarini “+” bilan qo‘shing.
+3. O‘zgarishni “Saqlash” bilan yuboring. “Oddiy foydalanuvchi” rolida administrator tasdig‘ini kuting; tasdiqlanmaguncha o‘zgarish umumiy ro‘yxatda ko‘rinmaydi. “Doimiy ruxsat” rolida qo‘shish va tahrirlash tasdiqsiz saqlanadi. Tashkilotni o‘chirishni faqat administrator bajaradi.
+4. “Faqat ko‘rish va nusxalash” rolida qidirish va nusxalash mumkin, lekin ma’lumot qo‘shish yoki tahrirlash mumkin emas.
+5. Tarmoq uzilganda saqlangan tahrirlar “[Navbat]” bilan belgilanadi. Internet yoki LAN serverga ulanish tiklangach dastur ularni avtomatik yuboradi. To‘qnashuv yoki xato chiqsa, ro‘yxatni yangilang, navbatdagi yozuvni qayta ochib ma’lumotni tekshiring va qayta saqlang.
+
+“Tarix” tugmasi yaqinda ko‘rilgan yoki tahrirlangan tashkilotni topishga yordam beradi. Yangi umumiy o‘zgarishlar odatda dastur tomonidan bir daqiqa ichida olinadi. Tahrirlash oynasi ochiq bo‘lsa, uni yoping va yangilanishni kuting.
+
+### Administrator uchun
+
+Administrator vazifalari web-panel va desktop dastur o‘rtasida bo‘lingan:
+
+1. **Web-panelga kirish:** Vercel ishlatilsa `https://tashkilot.vercel.app/#admin` manzilini, LAN server ishlatilsa `https://<server-IP>:8765/#admin` manzilini oching. Administrator kaliti bilan kiring. Kalitni foydalanuvchilarga bermang va GitHub’ga joylamang.
+2. **Foydalanuvchini taklif qilish:** “Ro‘yxatdan o‘tish tokeni” bo‘limida 1 yoki 3 soatlik token yarating. Uni “Nusxalash” orqali olib, foydalanuvchiga shaxsiy kanal orqali yuboring. Bitta token bilan ko‘pi bilan 5 ta profil ro‘yxatdan o‘tadi; token amal qilish muddati tugamaguncha shu foydalanuvchilar tomonidan ishlatilishi mumkin.
+3. **Ruxsatlarni boshqarish:** Foydalanuvchilar ro‘yxatidan rolini tanlang yoki administrator huquqini yoqing/o‘chiring. Kerak bo‘lsa profilni vaqtincha bloklang yoki o‘chiring. O‘chirish profilga kirishni bekor qiladi.
+4. **Tahrir so‘rovlarini ko‘rib chiqish:** Desktop dasturda “So‘rovlar”ni oching, o‘zgarishni tekshiring va tasdiqlang yoki rad eting. Tasdiqlangan o‘zgarishlar umumiy ro‘yxatga yuboriladi.
+5. **Tashkilotlarni boshqarish:** Desktop dasturdagi “Tahrirlash” oynasidan yozuv qo‘shing yoki tahrirlang. O‘chirish uchun yozuvni tanlab “Tashkilotni o‘chirish”ni bosing va tasdiqlang. “+ Exceldan qo‘shish” orqali `.xlsx` hisobotidan tashkilotlarni qo‘shish mumkin; import natijasini va tasdiq kutayotgan yozuvlarni tekshiring.
+
+**Rollar qisqacha:** administrator — foydalanuvchilarni boshqarish, so‘rovlarni ko‘rish va tashkilotni o‘chirish; doimiy ruxsat — tashkilot qo‘shish va tahrirlashni darhol saqlash; oddiy foydalanuvchi — tahrir so‘rovi yuborish; faqat ko‘rish — qidirish va nusxalash. Administrator huquqi o‘chirilgach, tanlangan rol amal qiladi.
+
+### Muammo yuz bersa
+
+- **Token qabul qilinmadi:** token to‘liq kiritilganini tekshiring. Muddati tugagan yoki 5 ta profil tokenni ishlatib bo‘lgan bo‘lsa, administratordan yangi token oling.
+- **O‘zgarish “[Navbat]” holatida qolsa:** internet yoki LAN ulanishini, LAN server yoqilganini tekshiring va dastur oynasini ochiq qoldiring.
+- **LAN serverga ulanmadi:** server kompyuter yoqilgan va dastur ishlayotganini, paneldagi “Ma’lumot manbai” bilan `Sozlamalar`da saqlangan manzil bir xil ekanini, jismoniy LAN IP va `:8765` portini, sertifikat o‘rnatilganini va Windows Firewall’da xususiy tarmoqqa ruxsat berilganini tekshiring.
+- **Ruxsat yo‘q yoki profil topilmadi:** administrator web-panelida profilingiz bloklanmaganini va kerakli rol berilganini tekshirtiring.
+
 ## Umumiy ro‘yxat
 
-1.5.2 versiyasida tahrirlash huquqi internet orqali bir marta tekshirilgan foydalanuvchi internetsiz ham tahrir saqlashi mumkin. Tahrirlash oynasida bunday yozuvlar [Navbat] bilan belgilanadi. Navbat Windows profilida shifrlangan holda saqlanadi. Dastur ishga tushganda va har daqiqada internetni tekshiradi. Aloqa tiklangach tahrirlar avtomatik yuboriladi. Oddiy foydalanuvchi tahriri tasdiqlangach umumiy ro‘yxatga kiradi. Serverdagi yozuv o‘zgargan bo‘lsa, navbatdagi tahrirni tekshirib qayta saqlang. O‘chirish uchun internet kerak. Barcha nusxalarni yangilang. Sayt administratori #admin sahifasida “Kirish” orqali foydalanuvchining rolini tanlaydi va adminlikni yoqadi yoki o‘chiradi. Huquqlar Windows profiliga bog‘langan.
+Serverga ulanish uzilganda, huquqi avval tekshirilgan foydalanuvchi tahrirlarni oflayn saqlashi mumkin. Tahrirlash oynasida bunday yozuvlar [Navbat] bilan belgilanadi. Navbat Windows profilida shifrlangan holda saqlanadi. Dastur ishga tushganda va har daqiqada server bilan aloqani tekshiradi. Aloqa tiklangach tahrirlar avtomatik yuboriladi. Oddiy foydalanuvchi tahriri tasdiqlangach umumiy ro‘yxatga kiradi. Serverdagi yozuv o‘zgargan bo‘lsa, navbatdagi tahrirni tekshirib qayta saqlang. Tashkilotni o‘chirish uchun server bilan aloqa kerak. Barcha nusxalarni yangilang. Vercel yoki LAN web-admin sahifasida “Kirish” orqali foydalanuvchining rolini tanlang va administrator huquqini yoqing yoki o‘chiring. Huquqlar Windows profiliga bog‘langan.
 
 Oddiy foydalanuvchi “Saqlash” orqali so‘rov yuboradi. Tasdiqqacha ro‘yxat o‘zgarmaydi. Doimiy ruxsat bilan tashkilot qo‘shish va tahrirlash darhol amalga oshadi. Faqat ko‘rish va nusxalash rolida tahrir yopiq. Adminlik yoqilganda dasturda so‘rovlarni tasdiqlash yoki rad etish, bevosita qo‘shish, tahrirlash va o‘chirish mumkin. Adminlik o‘chirilganda tanlangan rol amal qiladi.
 
-Tahrirlash oynasida “Yangi tashkilot” orqali yozuv qo‘shiladi. Dastur ochilganda va har daqiqada asosiy ro‘yxatdagi o‘zgarishlarni tekshiradi. Internet mavjud bo‘lsa, barcha rollar yangi ma’lumotlarni avtomatik oladi. Tahrirlash oynasi ochiq bo‘lsa, dastur ma’lumotlarni u yopilgandan keyingi tekshiruvda qo‘llaydi.
+Tahrirlash oynasida “Yangi tashkilot” orqali yozuv qo‘shiladi. Dastur ochilganda va har daqiqada asosiy ro‘yxatdagi o‘zgarishlarni tekshiradi. Serverga ulanish mavjud bo‘lsa, barcha rollar yangi ma’lumotlarni avtomatik oladi. Tahrirlash oynasi ochiq bo‘lsa, dastur ma’lumotlarni u yopilgandan keyingi tekshiruvda qo‘llaydi.
 
 Serverdagi yozuv bilan mahalliy tahrir to‘qnashsa, asosiy ro‘yxatda server nusxasi ko‘rinadi. Yuborilmagan tahrirni “Tahrirlash” oynasidagi “[Navbat]” yozuvidan ochish mumkin.
 
@@ -62,10 +102,10 @@ Administrator https://tashkilot.vercel.app/#admin manzilida alohida kalit bilan 
 
 Serverga qo‘shilish:
 
-1. Server oynasidan LAN IP manzilni oling va uni foydalanuvchilarga yuboring. Tarmoq IP manzili o‘zgarmasligi uchun routerda DHCP reservation yoki statik IP belgilang.
+1. Server oynasida ko‘rsatilgan tarmoq manzilini foydalanuvchilarga yuboring. Kompyuterda bir nechta IP manzil bo‘lsa, jismoniy Ethernet/Wi-Fi tarmog‘idagi manzilni tanlang; `vEthernet` kabi virtual adapter manzili boshqa kompyuterlardan ochilmasligi mumkin. Tarmoq IP manzili o‘zgarmasligi uchun routerda DHCP reservation yoki statik IP belgilang.
 2. Server oynasidagi **Sertifikat** tugmasi bilan `.cer` sertifikatini eksport qiling. Uni foydalanuvchilarga ishonchli, shaxsiy kanal orqali bering; sertifikat barmoq izini ham alohida solishtiring.
 3. Har bir mijoz kompyuterida dasturni ochib, shu bo‘limdan **Sertifikatni o‘rnatish…** ni tanlang, barmoq izini tekshiring, so‘ng server manzilini `https://<server-IP>:8765` ko‘rinishida kiriting va saqlang. Dasturni qayta oching.
-4. Administrator server web-panelida LAN manzilini ochib `#admin` orqali kirsin va ro‘yxatdan o‘tish tokeni yaratsin. Foydalanuvchilar ism va token bilan bir marta ro‘yxatdan o‘tgach, keyingi ishga tushirishda token talab qilinmaydi.
+4. Administrator server dasturidagi **Web-admin** tugmasi orqali LAN panelini ochib, `#admin` orqali kirsin va token yaratsin. LAN’da ro‘yxatdan o‘tgan foydalanuvchilar hamda so‘rovlar faqat shu LAN panelida ko‘rinadi; Vercel’dagi `#admin` boshqa server ma’lumotlarini ko‘rsatadi. Foydalanuvchilar ism va token bilan bir marta ro‘yxatdan o‘tgach, keyingi ishga tushirishda token talab qilinmaydi.
 
 Web-admin va boshqaruv API faqat administrator kaliti yoki admin profili bilan ochiladi. Panelda foydalanuvchilarni boshqarish, rollarni o‘zgartirish, token yaratish va so‘rovlarni tasdiqlash/rad etish mumkin. Oddiy foydalanuvchi o‘zgarishlari tasdiqlangach, LAN’dagi dasturlarga bir daqiqa ichida yetadi. Administrator kompyuterida oldindan sinxronlangan umumiy yozuvlar server birinchi marta yoqilganda ko‘chiriladi. Boshqa kompyuterlardagi yuborilmagan oflayn tahrirlarni serverga ulangach tekshirib qayta yuboring.
 

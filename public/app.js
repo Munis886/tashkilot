@@ -34,6 +34,7 @@ $('form').onsubmit=async e=>{
  finally{button.disabled=false;}
 };
 const admin=$('#admin'), access=$('#access'), message=$('#message'), directory=$('#directory');
+$('#source').textContent='Ma’lumot manbai: '+location.origin+'. Ushbu panel faqat shu manzil serveridagi foydalanuvchi va so‘rovlarni ko‘rsatadi.';
 let session='',pending,expiry,tokenClock;
 function logout(){
  $('#inviteList').replaceChildren();$('#inviteStatus').textContent='';

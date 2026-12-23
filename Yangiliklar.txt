@@ -21,3 +21,4 @@
 1.7.7|Tashkilot turi ro‘yxatida kursorni yurgizganda ✓ belgisi faqat tanlangan qator yonida qoladi.
 1.7.8|Bildirishnomalar oynasida adminlik huquqi bo‘lmagan foydalanuvchilar uchun tugma “Tozalash” deb ko‘rsatiladi.
 1.7.9|Mahalliy tarmoqda umumiy server va admin web-panel ishlaydi. / Bir tarmoqdagi dasturlar o‘zgarishlarni avtomatik oladi. / HTTPS sertifikati va server manzili sozlamalari qo‘shildi.
+1.8.0|LAN server jismoniy tarmoq manzilini tanlaydi. / Admin panel ma’lumot manbai ko‘rsatiladi. / Foydalanuvchi va so‘rovlar oqimi tekshiriladi.

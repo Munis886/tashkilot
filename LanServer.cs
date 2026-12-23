@@ -48,6 +48,18 @@ static class LanServer {
     .Select(a=>a.Address.ToString()).Distinct().OrderBy(a=>a).ToArray();
   }
  }
+ static string PreferredAddress{
+  get{
+   var available=NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up)
+    .SelectMany(n=>{
+     var properties=n.GetIPProperties();
+     bool gateway=properties.GatewayAddresses.Any(g=>g.Address.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.Any.Equals(g.Address));
+     return properties.UnicastAddresses.Where(a=>a.Address.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a.Address))
+      .Select(a=>new{address=a.Address.ToString(),gateway=gateway});
+    }).OrderByDescending(x=>x.gateway).ThenBy(x=>x.address).ToArray();
+   return available.Length==0?null:available[0].address;
+  }
+ }
  public static string UrlFor(string host){return "https://"+host+":"+Port;}
  public static void Configure(string url){
   Uri parsed;
@@ -92,8 +104,7 @@ static class LanServer {
     }catch{listener.Stop();listener=null;throw;}
    }
   }
-  string[] ips=Addresses;
-  return UrlFor(ips.FirstOrDefault()??"localhost");
+  return UrlFor(PreferredAddress??"localhost");
  }
  static void Seed(IList<string[]> snapshot,XElement links,Func<string[],string> getType){
   if(snapshot==null||links==null)return;
@@ -481,16 +492,28 @@ static class LanServer {
    string token=Convert.ToString(invite["token"]),inviteId=Convert.ToString(invite["id"]);
    string userId=new string('a',32),adminId=new string('b',32);
    if(!Regex.IsMatch(token,@"^[A-Za-z0-9_-]{43}$"))throw new InvalidOperationException("invite token format");
-   if(Register(new LanRequest{method="POST",body=userId+"|Sinovchi|"+token},true)!="registered")throw new InvalidOperationException("invite registration");
+   var userHeaders=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase){
+    {"Authorization",ClientAuthorization()},{"X-Profile",userId}
+   };
+   if(Handle(new LanRequest{method="POST",path="/api/records?users=1",headers=userHeaders,body=userId+"|Sinovchi|"+token})!="registered")
+    throw new InvalidOperationException("invite registration");
    var person=data.profiles[userId];
    var values=new object[]{"123456789","Sinov tashkiloti","Ism","90","Lavozim"};
    var submit=new Dictionary<string,object>{{"id","b1"},{"base","0"},{"rev",new string('c',32)},
     {"values",values},{"old",new object[0]},{"kind","MTT"},{"oldKind",""},{"remove",false}};
-   if(Submit(new LanRequest{method="POST",body=Json(submit)},person)!="pending")throw new InvalidOperationException("pending request");
+   if(Handle(new LanRequest{method="POST",path="/api/records",headers=userHeaders,body=Json(submit)})!="pending")
+    throw new InvalidOperationException("pending request");
    if(data.requests.Count!=1)throw new InvalidOperationException("request storage");
    var admin=new LanProfile{id=adminId,name="Admin",admin=true,role="permanent"};
    data.profiles[adminId]=admin;
-   if(Review(new LanRequest{method="POST",body=Json(new{rev=new string('c',32),decision="approve"})},admin)!="ok")throw new InvalidOperationException("approval");
+   var adminHeaders=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase){
+    {"Authorization",ClientAuthorization()},{"X-Profile",adminId}
+   };
+   string pending=Handle(new LanRequest{method="GET",path="/api/records?requests=1",headers=adminHeaders,body=""});
+   if(!pending.Contains("\"who\":\"Sinovchi\"")||!pending.Contains("\"rev\":\""+new string('c',32)+"\""))
+    throw new InvalidOperationException("admin request list");
+   if(Handle(new LanRequest{method="POST",path="/api/records?requests=1",headers=adminHeaders,
+    body=Json(new{rev=new string('c',32),decision="approve"})})!="ok")throw new InvalidOperationException("approval");
    if(!data.rows.ContainsKey("b1")||data.rows["b1"].values[1]!="Sinov tashkiloti"||data.requests.Count!=0)throw new InvalidOperationException("approved row");
    if(data.profiles[userId].invite!=inviteId)throw new InvalidOperationException("profile invitation reference");
    string users=Profiles(new LanRequest{method="GET"},System.Web.HttpUtility.ParseQueryString("?users=1"),true,true);
@@ -498,16 +521,14 @@ static class LanServer {
     throw new InvalidOperationException("admin user list");
    string invites=ManageInvites(new LanRequest{method="GET"},true);
    if(!invites.Contains("\"used\":1"))throw new InvalidOperationException("admin invite list");
-   var headers=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase){
-    {"Authorization",ClientAuthorization()},{"X-Profile",userId}
-   };
    var me=json.Deserialize<Dictionary<string,object>>(Handle(new LanRequest{
-    method="GET",path="/api/records?me=1",headers=headers,body=""
+    method="GET",path="/api/records?me=1",headers=userHeaders,body=""
    }));
    if(Convert.ToString(me["name"])!="Sinovchi")throw new InvalidOperationException("profile endpoint");
-   string versions=Handle(new LanRequest{method="GET",path="/api/records?versions=1",headers=headers,body=""});
+   string versions=Handle(new LanRequest{method="GET",path="/api/records?versions=1",headers=userHeaders,body=""});
    if(!versions.Contains("b1|"+new string('c',32)))throw new InvalidOperationException("version endpoint");
-   if(!Handle(new LanRequest{method="GET",path="/",headers=headers,body=""}).Contains("Tashkilotlar Plus"))
+   string page=Handle(new LanRequest{method="GET",path="/",headers=userHeaders,body=""});
+   if(!page.Contains("Tashkilotlar Plus")||!page.Contains("id=\"source\""))
     throw new InvalidOperationException("admin web resource");
    return ok;
   }catch(Exception ex){SelfTestFailure=ex.GetType().Name+": "+ex.Message;return false;}
@@ -576,7 +597,7 @@ partial class App {
      if(String.IsNullOrEmpty(userName)||String.IsNullOrEmpty(credential))throw new InvalidOperationException("Avval administrator profiliga kiring.");
      string local=LanServer.Start(key.Text,credential,userName,data,syncState,OrgType);
      key.Clear();LanServer.Configure(local);address.Text=local;
-     status.Text="Server ishlayapti · "+String.Join(", ",LanServer.Addresses.Select(LanServer.UrlFor));
+     status.Text="Tarmoq manzili: "+local+" · server faol.";
      await RefreshAccess();
     }catch(Exception ex){status.Text=ex.Message;}
     finally{start.Enabled=true;}
