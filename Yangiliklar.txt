@@ -23,3 +23,4 @@
 1.7.9|Mahalliy tarmoqda umumiy server va admin web-panel ishlaydi. / Bir tarmoqdagi dasturlar o‘zgarishlarni avtomatik oladi. / HTTPS sertifikati va server manzili sozlamalari qo‘shildi.
 1.8.0|LAN server jismoniy tarmoq manzilini tanlaydi. / Admin panel ma’lumot manbai ko‘rsatiladi. / Foydalanuvchi va so‘rovlar oqimi tekshiriladi.
 1.8.1|LAN server alohida ilovaga ajratildi; Vercel ma’lumotlari uchun migratsiya qo‘shildi.
+1.8.2|LAN import xavfsizligi kuchaytirildi; eski bulut sinxronlash to‘xtatildi.

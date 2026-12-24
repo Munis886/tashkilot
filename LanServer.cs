@@ -213,6 +213,12 @@ static class LanServer {
    if(data.migrationImported)throw new InvalidOperationException("Vercel ma’lumotlari avval import qilingan.");
    if(data.invites.Count>0&&!String.Equals(data.inviteKey,bundle.inviteKey,StringComparison.Ordinal))
     throw new InvalidOperationException("Avval mahalliy tokenlarni bekor qiling yoki bo‘sh LAN bazasiga import qiling.");
+   if(bundle.profiles.Any(x=>data.profiles.ContainsKey(x.id))||
+    bundle.invites.Any(x=>data.invites.ContainsKey(x.id))||
+    importedRows.Any(x=>data.rows.ContainsKey(x.id))||
+    importedRequests.Any(x=>data.requests.ContainsKey(x.rev))||
+    bundle.revoked.Keys.Any(x=>data.revoked.ContainsKey(x)))
+    throw new InvalidOperationException("Ko‘chirish ma’lumotlari LAN bazasidagi mavjud yozuvlar bilan to‘qnashdi.");
    LanData previous=data;
    data=json.Deserialize<LanData>(json.Serialize(data));
    try{
@@ -679,12 +685,15 @@ static class LanServer {
    string page=Handle(new LanRequest{method="GET",path="/",headers=userHeaders,body=""});
    if(!page.Contains("Tashkilotlar Plus")||!page.Contains("id=\"source\""))
     throw new InvalidOperationException("admin web resource");
+   string migrationInviteKey=data.inviteKey;
+   LanInvite migrationInvite=data.invites[inviteId];
    string migratedId=new string('e',32),revokedId=ProfileKey(new string('f',32)),migrationRev=new string('d',32);
+   data=new LanData();data.inviteKey=migrationInviteKey;
    var migration=new LanMigrationBundle{
-    format="tashkilotlar-vercel-v1",inviteKey=data.inviteKey,
+    format="tashkilotlar-vercel-v1",inviteKey=migrationInviteKey,
     profiles=new[]{new LanProfile{id=migratedId,name="Migratsiya",date=DateTime.UtcNow.ToString("o"),
      invite=inviteId,role="normal"}},
-    invites=new[]{data.invites[inviteId]},
+    invites=new[]{migrationInvite},
     revoked=new Dictionary<string,string>{{revokedId,inviteId}},
     rows=new[]{new LanMigrationRow{id="b2",rev=migrationRev,
      values=new[]{"987654321","Ko‘chirilgan tashkilot","Ism","90","Lavozim"},kind="MTT"}},
