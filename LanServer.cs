@@ -670,6 +670,45 @@ static class LanServer {
    if(Handle(new LanRequest{method="POST",path="/api/records?requests=1",headers=adminHeaders,
     body=Json(new{rev=new string('c',32),decision="approve"})})!="ok")throw new InvalidOperationException("approval");
    if(!data.rows.ContainsKey("b1")||data.rows["b1"].values[1]!="Sinov tashkiloti"||data.requests.Count!=0)throw new InvalidOperationException("approved row");
+   string permanentRev=new string('d',32);
+   data.profiles[userId].role="permanent";
+   var permanentSubmit=new Dictionary<string,object>{{"id","b1"},{"base",new string('c',32)},{"rev",permanentRev},
+    {"values",new object[]{"123456789","Doimiy ruxsat tahriri","Ism","90","Lavozim"}},
+    {"old",values},{"kind","MTT"},{"oldKind","MTT"},{"remove",false}};
+   if(Handle(new LanRequest{method="POST",path="/api/records?submit=1",headers=userHeaders,body=Json(permanentSubmit)})!="ok"||
+    data.rows["b1"].rev!=permanentRev||data.rows["b1"].values[1]!="Doimiy ruxsat tahriri"||data.requests.Count!=0)
+    throw new InvalidOperationException("permanent access immediate save");
+   var permanentMe=json.Deserialize<Dictionary<string,object>>(Handle(new LanRequest{
+    method="GET",path="/api/records?me=1",headers=userHeaders,body=""
+   }));
+   if(Convert.ToString(permanentMe["role"])!="permanent")
+    throw new InvalidOperationException("permanent access status");
+   data.profiles[userId].role="normal";
+   string firstRequest=new string('e',32),replacementRequest=new string('f',32);
+   var normalSubmit=new Dictionary<string,object>{{"id","b1"},{"base",permanentRev},{"rev",firstRequest},
+    {"values",new object[]{"123456789","Oddiy foydalanuvchi so‘rovi","Ism","90","Lavozim"}},
+    {"old",permanentSubmit["values"]},{"kind","MTT"},{"oldKind","MTT"},{"remove",false}};
+   if(Handle(new LanRequest{method="POST",path="/api/records?submit=1",headers=userHeaders,body=Json(normalSubmit)})!="pending"||
+    data.requests.Count!=1)throw new InvalidOperationException("normal access submits request");
+   normalSubmit["rev"]=replacementRequest;
+   ((object[])normalSubmit["values"])[1]="Yangilangan so‘rov";
+   if(Handle(new LanRequest{method="POST",path="/api/records?submit=1",headers=userHeaders,body=Json(normalSubmit)})!="pending"||
+    data.requests.Count!=1||!data.requests.ContainsKey(replacementRequest)||data.requests.ContainsKey(firstRequest))
+    throw new InvalidOperationException("request retry replaces owner's prior proposal");
+   if(Handle(new LanRequest{method="POST",path="/api/records?requests=1",headers=adminHeaders,
+    body=Json(new{rev=replacementRequest,decision="reject"})})!="ok"||
+    data.rows["b1"].rev!=permanentRev||data.requests.Count!=0)
+    throw new InvalidOperationException("request rejection preserves live row");
+   data.profiles[userId].role="view";
+   var deniedSubmit=new Dictionary<string,object>{{"id","b1"},{"base",permanentRev},{"rev",new string('1',32)},
+    {"values",new object[]{"123456789","View role must not edit","Ism","90","Lavozim"}},
+    {"old",permanentSubmit["values"]},{"kind","MTT"},{"oldKind","MTT"},{"remove",false}};
+   bool viewDenied=false;
+   try{Handle(new LanRequest{method="POST",path="/api/records?submit=1",headers=userHeaders,body=Json(deniedSubmit)});}
+   catch(HttpStatusException ex){viewDenied=ex.Status==403;}
+   if(!viewDenied||data.requests.Count!=0||data.rows["b1"].rev!=permanentRev)
+    throw new InvalidOperationException("view role denied edit");
+   data.profiles[userId].role="normal";
    if(data.profiles[userId].invite!=inviteId)throw new InvalidOperationException("profile invitation reference");
    string users=Profiles(new LanRequest{method="GET"},System.Web.HttpUtility.ParseQueryString("?users=1"),true,true);
    if(!users.Contains("\"name\":\"Sinovchi\"")||!users.Contains("\"role\":\"normal\""))
@@ -681,7 +720,7 @@ static class LanServer {
    }));
    if(Convert.ToString(me["name"])!="Sinovchi")throw new InvalidOperationException("profile endpoint");
    string versions=Handle(new LanRequest{method="GET",path="/api/records?versions=1",headers=userHeaders,body=""});
-   if(!versions.Contains("b1|"+new string('c',32)))throw new InvalidOperationException("version endpoint");
+   if(!versions.Contains("b1|"+permanentRev))throw new InvalidOperationException("version endpoint");
    string page=Handle(new LanRequest{method="GET",path="/",headers=userHeaders,body=""});
    if(!page.Contains("Tashkilotlar Plus")||!page.Contains("id=\"source\""))
     throw new InvalidOperationException("admin web resource");
