@@ -24,3 +24,4 @@
 1.8.0|LAN server jismoniy tarmoq manzilini tanlaydi. / Admin panel ma’lumot manbai ko‘rsatiladi. / Foydalanuvchi va so‘rovlar oqimi tekshiriladi.
 1.8.1|LAN server alohida ilovaga ajratildi; Vercel ma’lumotlari uchun migratsiya qo‘shildi.
 1.8.2|LAN import xavfsizligi kuchaytirildi; eski bulut sinxronlash to‘xtatildi.
+1.8.3|LAN web-admin administrator kaliti bilan foydalanuvchi va so‘rovlarni boshqaradi.

@@ -54,9 +54,25 @@ summary{cursor:pointer;font-weight:650;color:#00685f}
 </form>
 <output id="message" aria-live="polite"></output>
 <div id="directory" hidden>
+<div id="localAdmin" hidden>
+<button id="reload" type="button">Yangilash</button>
+<section class="review">
+<h2>Ro‘yxatdan o‘tish tokeni</h2>
+<p class="hint">Bitta token bilan 5 tagacha profil ro‘yxatdan o‘tishi mumkin.</p>
+<label for="hours">Amal qilish muddati</label>
+<select id="hours"><option value="1">1 soat</option><option value="3">3 soat</option></select>
+<button type="button" id="generate">Token yaratish</button>
+<p id="inviteStatus" aria-live="polite"></p><div id="inviteList"></div>
+</section>
+<h2 id="pendingTitle">Tasdiqlash so‘rovlari</h2><div id="requests"></div>
+<h2>Foydalanuvchi huquqlari</h2>
+<div class="controls"><table><thead><tr><th>Foydalanuvchi</th><th>Sana</th><th>Rol</th><th>Admin</th><th>Amallar</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div id="migrationAdmin" hidden>
 <p id="migrationSummary" class="hint"></p>
 <p class="hint">Eksport faylida tashkilotlar, profillar, taklif tokenlari va ularni tekshirish kaliti bo‘lishi mumkin. Uni maxfiy zaxira nusxasi deb biling; umumiy chat yoki saytga yuklamang.</p>
 <button id="downloadMigration" type="button">Vercel ma’lumotlarini yuklab olish</button>
+</div>
 <button id="logout" type="button" class="secondary">Chiqish</button>
 </div>
 </details></main>
